@@ -11,6 +11,14 @@ use RefactorCircus\Almanac\Domains\Document\Policies\DocumentOwnerPolicy;
 use RefactorCircus\Almanac\Domains\Document\Policies\DocumentPolicy;
 use RefactorCircus\Almanac\Domains\Document\Policies\DocumentTermPolicy;
 use RefactorCircus\Almanac\Domains\Document\Policies\DocumentVersionPolicy;
+use RefactorCircus\Almanac\Domains\Eval\Models\EvalJudgmentModel;
+use RefactorCircus\Almanac\Domains\Eval\Models\EvalQueryModel;
+use RefactorCircus\Almanac\Domains\Eval\Models\EvalRunModel;
+use RefactorCircus\Almanac\Domains\Eval\Models\EvalSetModel;
+use RefactorCircus\Almanac\Domains\Eval\Policies\EvalJudgmentPolicy;
+use RefactorCircus\Almanac\Domains\Eval\Policies\EvalQueryPolicy;
+use RefactorCircus\Almanac\Domains\Eval\Policies\EvalRunPolicy;
+use RefactorCircus\Almanac\Domains\Eval\Policies\EvalSetPolicy;
 use RefactorCircus\Almanac\Domains\Index\Models\IndexGenerationModel;
 use RefactorCircus\Almanac\Domains\Index\Policies\IndexGenerationPolicy;
 use RefactorCircus\Almanac\Domains\Search\Preprocessors\ExtractQuotedPhrases;
@@ -605,6 +613,10 @@ return [
         DocumentVersionModel::class => DocumentVersionPolicy::class,
         DocumentChunkModel::class => DocumentChunkPolicy::class,
         IndexGenerationModel::class => IndexGenerationPolicy::class,
+        EvalSetModel::class => EvalSetPolicy::class,
+        EvalQueryModel::class => EvalQueryPolicy::class,
+        EvalJudgmentModel::class => EvalJudgmentPolicy::class,
+        EvalRunModel::class => EvalRunPolicy::class,
     ],
 
     /*

@@ -38,7 +38,10 @@ final class CreateGenerationAction extends Action
         $pipeline = Pipeline::fromConfig();
         $name = $this->freeName($alias);
 
-        $this->client->createIndex($name, $pipeline->index);
+        $body = $pipeline->index;
+        $body['mappings']['_meta'] = ['almanac' => ['pipeline_hash' => $pipeline->hash()]];
+
+        $this->client->createIndex($name, $body);
 
         $generation = Tables::db()->transaction(fn (): IndexGenerationModel => IndexGenerationModel::query()->create([
             'name' => $name,

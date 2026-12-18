@@ -141,6 +141,7 @@ abstract class TestCase extends Orchestra
     {
         return [
             'almanac.index.inference.semantic.id' => 'almanac-elser',
+            'almanac.search.default_collection' => 'manuals',
             'almanac.owners' => [
                 'manufacturer' => ['resolver' => 'config', 'field' => 'manufacturer', 'parameter' => 'manufacturer', 'mode' => 'filter', 'label' => 'Manufacturer'],
                 'product_line' => ['resolver' => 'config', 'field' => 'product_line', 'parameter' => 'product_line', 'mode' => 'boost', 'label' => 'Product line'],

@@ -6,6 +6,7 @@ namespace RefactorCircus\Almanac\Domains\Index;
 
 use RefactorCircus\Almanac\Domains\Index\Console\Commands\CompareGenerationsCommand;
 use RefactorCircus\Almanac\Domains\Index\Console\Commands\CreateGenerationCommand;
+use RefactorCircus\Almanac\Domains\Index\Console\Commands\DoctorCommand;
 use RefactorCircus\Almanac\Domains\Index\Console\Commands\PointAliasCommand;
 use RefactorCircus\Almanac\Domains\Index\Console\Commands\PutSynonymsCommand;
 use RefactorCircus\Almanac\Domains\Index\Console\Commands\RetireGenerationCommand;
@@ -37,6 +38,7 @@ final class IndexServiceProvider extends ServiceProvider
                 RetireGenerationCommand::class,
                 CompareGenerationsCommand::class,
                 PutSynonymsCommand::class,
+                DoctorCommand::class,
             ]);
         }
     }

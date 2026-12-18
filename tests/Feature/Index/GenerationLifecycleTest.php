@@ -33,6 +33,7 @@ it('creates a building generation with the configured mapping and points it on f
 });
 
 it('moves the alias atomically and retires the previous generation', function (): void {
+    config()->set('almanac.lifecycle.require_eval', false);
     $old = app(CreateGenerationAction::class)->execute(null, true);
     $this->travel(1)->minutes();
     $new = app(CreateGenerationAction::class)->execute();

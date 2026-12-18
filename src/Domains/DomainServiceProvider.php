@@ -6,6 +6,7 @@ namespace RefactorCircus\Almanac\Domains;
 
 use Illuminate\Support\ServiceProvider;
 use RefactorCircus\Almanac\Domains\Document\DocumentServiceProvider;
+use RefactorCircus\Almanac\Domains\Eval\EvalServiceProvider;
 use RefactorCircus\Almanac\Domains\Index\IndexServiceProvider;
 use RefactorCircus\Almanac\Domains\Ingest\IngestServiceProvider;
 use RefactorCircus\Almanac\Domains\Library\LibraryServiceProvider;
@@ -24,6 +25,7 @@ class DomainServiceProvider extends ServiceProvider
         DocumentServiceProvider::class,
         IndexServiceProvider::class,
         IngestServiceProvider::class,
+        EvalServiceProvider::class,
         SearchServiceProvider::class,
     ];
 
