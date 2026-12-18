@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Route;
 use RefactorCircus\Almanac\Domains\Document\Actions\RegisterDocumentAction;
 use RefactorCircus\Almanac\Domains\Document\Actions\WithdrawDocumentAction;
 use RefactorCircus\Almanac\Domains\Document\Data\RegisterDocumentData;
 use RefactorCircus\Almanac\Domains\Index\Actions\CreateGenerationAction;
 use RefactorCircus\Keen\Facades\Keen;
 use RefactorCircus\Keystone\Testing\FakePermissions;
+
+uses(RebootsWithConfig::class);
 
 it('decides who reads its history, refusing a guest', function (): void {
     expect(Keen::audits('almanac'))->toBeTrue()
@@ -48,4 +51,15 @@ it('serves no history with auditing off', function (): void {
     expect(Keen::audits('almanac'))->toBeFalse();
 
     $this->actingAs(admin())->getJson(route('almanac.history.index'))->assertNotFound();
+});
+
+it('serves its history route in its own group while the flag is on', function (): void {
+    expect(Route::has('almanac.history.index'))->toBeTrue()
+        ->and(route('almanac.history.index', absolute: false))->toBe('/api/almanac/history');
+});
+
+it('serves no history route while the flag is off', function (): void {
+    $this->rebootWith(['almanac.keen.history.routes' => false]);
+
+    expect(Route::has('almanac.history.index'))->toBeFalse();
 });

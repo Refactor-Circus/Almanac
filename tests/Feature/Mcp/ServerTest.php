@@ -47,3 +47,18 @@ it('declares the page and chunk resource templates', function (): void {
 
     expect($templates)->toBe(['almanac://{collection}/{slug}/pages/{page}', 'almanac://{collection}/{slug}/chunks/{chunk}']);
 });
+
+it('offers the history tool once, only while its flag is on and Almanac audits', function (): void {
+    $server = new AlmanacServer(new FakeTransporter);
+    $server->createContext();
+    $names = collect($server->createContext()->tools())->map(fn (mixed $tool): string => $tool instanceof Tool ? $tool->name() : '')->all();
+
+    expect(array_count_values($names)['list-almanac-history-tool'] ?? 0)->toBe(1);
+
+    config()->set('almanac.keen.history.mcp', false);
+    expect(array_keys(almanacTools()))->not->toContain('list-almanac-history-tool');
+
+    config()->set('almanac.keen.history.mcp', true);
+    config()->set('almanac.audit.enabled', false);
+    expect(array_keys(almanacTools()))->not->toContain('list-almanac-history-tool');
+});

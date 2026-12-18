@@ -631,11 +631,10 @@ return [
     |
     | refactor-circus/keen records every write (documents registered, updated,
     | withdrawn, deleted and purged, ingests asked for, generations created,
-    | pointed and retired, eval runs and judgments) and serves the history
-    | through `GET /api/almanac/history` and `list-almanac-history-tool`.
-    | Searches, retrievals and reads are not audited: they fire events for
-    | analytics instead. A purge is recorded with ids only, never content.
-    | The whole history needs almanac.audit.view.
+    | pointed and retired, eval runs and judgments). Almanac serves the
+    | history itself, behind `keen.history` below. Searches, retrievals and
+    | reads are not audited: they fire events for analytics instead. A purge
+    | is recorded with ids only, never content.
     |
     | enabled: On by default (ALMANAC_AUDIT_ENABLED). Off, Keen records nothing.
     |
@@ -643,6 +642,34 @@ return [
 
     'audit' => [
         'enabled' => filter_var(env('ALMANAC_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Keen history
+    |--------------------------------------------------------------------------
+    |
+    | Where Almanac serves its audit history, read by Keen. Each flag is read
+    | strictly: only the boolean true serves. The host's keen.history.enabled
+    | switches every package's history off.
+    |
+    | history.routes: true by default (ALMANAC_KEEN_HISTORY_ROUTES).
+    |                 GET {prefix}/history (almanac.history.index), behind
+    |                 routes.middleware, so keep auth:api there.
+    | history.mcp:    true by default (ALMANAC_KEEN_HISTORY_MCP). The
+    |                 list-almanac-history-tool on Almanac's MCP server,
+    |                 while audit.enabled is on.
+    |
+    | Security: one record's history needs view on it, the whole history the
+    | almanac.audit.view ability; guests are always refused.
+    |
+    */
+
+    'keen' => [
+        'history' => [
+            'routes' => filter_var(env('ALMANAC_KEEN_HISTORY_ROUTES', true), FILTER_VALIDATE_BOOLEAN),
+            'mcp' => filter_var(env('ALMANAC_KEEN_HISTORY_MCP', true), FILTER_VALIDATE_BOOLEAN),
+        ],
     ],
 
     /*

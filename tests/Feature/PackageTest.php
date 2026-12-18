@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Client\StrayRequestException;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use RefactorCircus\Almanac\Almanac;
@@ -78,4 +80,12 @@ it('publishes its config and its migrations, and loads no migration itself', fun
         ->and(array_map(realpath(...), app('migrator')->paths()))->not->toContain(realpath(__DIR__.'/../../database/migrations'));
 
     expect(File::isDirectory(__DIR__.'/../../database/migrations'))->toBeTrue();
+});
+
+it('lets no test make a real HTTP call, before or after a reboot', function (): void {
+    expect(fn (): mixed => Http::get('https://api.va.landing.ai/v1/ade/parse'))->toThrow(StrayRequestException::class);
+
+    $this->rebootWith([]);
+
+    expect(fn (): mixed => Http::get('https://api.anthropic.com/v1/messages'))->toThrow(StrayRequestException::class);
 });

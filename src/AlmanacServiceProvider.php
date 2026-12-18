@@ -42,8 +42,8 @@ class AlmanacServiceProvider extends PackageServiceProvider
         $this->registerNotFoundResponses();
         $this->registerMcpServer();
 
-        // Keen serves Almanac's history route and tool; Almanac decides who reads it.
         $this->registerHistoryRule();
+        $this->registerHistoryRoute();
 
         if (! $this->app->runningInConsole()) {
             return;
@@ -59,7 +59,18 @@ class AlmanacServiceProvider extends PackageServiceProvider
     }
 
     /**
-     * Who may read Almanac's history, which Keen serves. Guests are refused.
+     * Almanac's history, `GET {prefix}/history` (`almanac.history.index`), in
+     * its own API group while `almanac.keen.history.routes` is `true`.
+     */
+    private function registerHistoryRoute(): void
+    {
+        $this->loadApiRoutesFrom(static function (): void {
+            Keen::historyRoutes('almanac');
+        });
+    }
+
+    /**
+     * Who may read Almanac's history, which Keen reads for it. Guests are refused.
      * The whole history needs `almanac.audit.view`; one record's history
      * needs `view` on it (`viewAny` on its class once it is gone). With
      * `almanac.authorization.enabled` off every signed-in user may read it.

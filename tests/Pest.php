@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Container\Container;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Facade;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use RefactorCircus\Almanac\Support\Authorization\AlmanacAbilities;
 use RefactorCircus\Almanac\Tests\TestCase;
@@ -55,6 +56,7 @@ trait RebootsWithConfig
 
         $this->cachedTestMigratorProcessors = [];
         $this->defineDatabaseMigrations();
+        Http::preventStrayRequests();
         Storage::fake('documents');
         Storage::fake('library');
     }

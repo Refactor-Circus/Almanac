@@ -25,6 +25,7 @@ use RefactorCircus\Almanac\Domains\Search\Mcp\Tools\ReadDocumentTool;
 use RefactorCircus\Almanac\Domains\Search\Mcp\Tools\RetrievePassagesTool;
 use RefactorCircus\Almanac\Domains\Search\Mcp\Tools\SearchDocumentsTool;
 use RefactorCircus\Almanac\Domains\Search\Services\CollectionTools;
+use RefactorCircus\Keen\Facades\Keen;
 use RefactorCircus\Keystone\Mcp\Server;
 
 #[Name('Almanac')]
@@ -71,15 +72,16 @@ final class AlmanacServer extends Server
     ];
 
     /**
-     * The declared tools plus one per collection with a `tool` config
-     * (AC 64), read for this context only.
+     * The declared tools, one per collection with a `tool` config (AC 64),
+     * and `list-almanac-history-tool` while `almanac.keen.history.mcp` is
+     * `true` and Almanac audits, decided for this context only.
      */
     public function createContext(): ServerContext
     {
         $declared = $this->tools;
 
         try {
-            $this->tools = [...$declared, ...app(CollectionTools::class)->all()];
+            $this->tools = [...$declared, ...app(CollectionTools::class)->all(), ...Keen::historyTools('almanac')];
 
             return parent::createContext();
         } finally {

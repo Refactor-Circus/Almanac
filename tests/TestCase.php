@@ -6,6 +6,7 @@ namespace RefactorCircus\Almanac\Tests;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\AiServiceProvider;
@@ -34,7 +35,8 @@ abstract class TestCase extends Orchestra
     private static ?array $passportKeys = null;
 
     /**
-     * The in-memory SearchClient every test gets: nothing reaches a cluster.
+     * The in-memory SearchClient every test gets: nothing reaches a cluster,
+     * and no test makes a real HTTP call (LandingAI, an LLM, a fetched URL).
      */
     public FakeSearchClient $search;
 
@@ -65,6 +67,7 @@ abstract class TestCase extends Orchestra
     {
         parent::setUp();
 
+        Http::preventStrayRequests();
         Storage::fake('documents');
         Storage::fake('library');
 
