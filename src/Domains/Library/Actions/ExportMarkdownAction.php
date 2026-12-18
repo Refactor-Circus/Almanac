@@ -56,7 +56,7 @@ final class ExportMarkdownAction extends Action
                 continue;
             }
 
-            $disk->put($path, $this->markdown($document, $version->chunks()->get()->all(), $version->version_key));
+            $disk->put($path, $this->markdown($document, array_values($version->chunks()->get()->all()), $version->version_key));
             $written++;
         }
 
@@ -90,7 +90,7 @@ final class ExportMarkdownAction extends Action
                 $lines[] = $key.':';
 
                 foreach ($values as $type => $list) {
-                    $lines[] = '  '.$type.': ['.implode(', ', array_map(self::quote(...), $list)).']';
+                    $lines[] = '  '.$type.': ['.implode(', ', array_map(fn (?string $value): string => self::quote((string) $value), $list)).']';
                 }
             }
         }
