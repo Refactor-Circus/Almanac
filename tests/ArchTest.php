@@ -107,3 +107,32 @@ arch('tables are named through Tables, never as literals')
         array_values(Tables::DEFAULTS),
     ))
     ->toBeEmpty();
+
+arch('Elasticsearch is reached only through the SearchClient adapter')
+    ->expect('RefactorCircus\Almanac')
+    ->not->toUse(['Elastic\Elasticsearch', 'RefactorCircus\Stretch'])
+    ->ignoring([
+        'RefactorCircus\Almanac\Domains\Index\Services\StretchSearchClient',
+        'RefactorCircus\Almanac\Domains\Index\Services\StretchInferenceWarmer',
+    ]);
+
+arch('Tarmac is reached only through its facade, its models and its settled event')
+    ->expect(fn (): array => array_values(array_filter(almanacSourceFiles(), function (string $path): bool {
+        preg_match_all('/^use (RefactorCircus\\\\Tarmac\\\\[\w\\\\]+)( as \w+)?;$/m', (string) file_get_contents($path), $imports);
+
+        return array_filter($imports[1], fn (string $import): bool => $import !== 'RefactorCircus\Tarmac\Facades\Tarmac'
+            && ! preg_match('/^RefactorCircus\\\\Tarmac\\\\Domains\\\\\w+\\\\(Models|Enums)\\\\/', $import)
+            && $import !== 'RefactorCircus\Tarmac\Domains\Parse\Events\ParseSettledActionEvent'
+            // Purging a Tarmac document: Tarmac's facade has no delete yet (follow-up: Tarmac::delete()).
+            && $import !== 'RefactorCircus\Tarmac\Domains\Document\Actions\DeleteDocumentAction') !== [];
+    })))
+    ->toBeEmpty();
+
+arch('only ScopedQuery builds retrieval filters')
+    ->expect(fn (): array => array_values(array_filter(
+        glob(ALMANAC_DOMAINS.'/*/{Actions,Support,Services}/*.php', GLOB_BRACE) ?: [],
+        fn (string $path): bool => ! str_ends_with($path, 'ScopedQuery.php')
+            && ! str_ends_with($path, 'AccessFilter.php')
+            && preg_match("/'term(s)?' => \['(visibility|principals|collection)'/", (string) file_get_contents($path)) === 1,
+    )))
+    ->toBeEmpty();
