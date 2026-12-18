@@ -81,7 +81,7 @@ final readonly class FrontMatter
     private static function value(string $raw): mixed
     {
         if (preg_match('/^\[(.*)\]$/', $raw, $list) === 1) {
-            return trim($list[1]) === '' ? [] : array_map(self::scalar(...), str_getcsv($list[1], ',', '"', ''));
+            return trim($list[1]) === '' ? [] : array_map(fn (?string $item): string => self::scalar((string) $item), str_getcsv($list[1], ',', '"', ''));
         }
 
         return self::scalar($raw);
