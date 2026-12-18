@@ -29,3 +29,5 @@ Run against the unmerged upstream branches linked through the gitignored `compos
 | Tasks | pass | every box ticked |
 | Full gate | pass | `composer test` exit 0 (PHPStan 0 errors, Pint, type coverage 100%, Pest 335 passed, 1 skipped: the opt-in cluster group) |
 | Standards drift | pass | `vendor/bin/ringside check` passed |
+
+- **Suite integration (2026-12-18).** Impex tagged its Keen 4 adoption as 4.0, so S-01 resolves to `impex ^4.0`. The Atrium module takes the SDK from the unpushed Atrium final worktree (`file:../../Atrium--2026-12-18-1804-integration-fixtures-for-new-screens-kee/ui/sdk`); switch it to `github:refactor-circus/atrium#<released sha>&path:ui/sdk` and re-run `pnpm install` before pushing.

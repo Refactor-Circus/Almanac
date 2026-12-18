@@ -2,7 +2,7 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Almanac/compare/main...HEAD)
 
-v0.1.0, the first release.
+To be released as v0.1.0, the first release.
 
 ### Added
 
@@ -18,4 +18,4 @@ v0.1.0, the first release.
 - `@refactor-circus/almanac-client`, a typed fetch client generated from `openapi.json` (`client/`).
 - An Atrium module (`dist/atrium`, declared in `extra.atrium`).
 - `almanac.keen.history.routes` and `almanac.keen.history.mcp` (`ALMANAC_KEEN_HISTORY_ROUTES`, `ALMANAC_KEEN_HISTORY_MCP`, both on by default): Almanac serves its own history route and MCP tool through Keen 4.
-- Built on Keen `^4.0`, Keystone `^4.0`, Tarmac `^0.3` (`Tarmac::delete()` for purges, block heading levels for chunking), Stretch `^1.2` (its `RetrieverBuilder` for weighted `rrf`, `linear` and `text_similarity_reranker`; its client for alias targets and inference) and Impex `^3.1`.
+- Built on Keen `^4.0`, Keystone `^4.0`, Tarmac `^0.3` (`Tarmac::delete()` for purges, block heading levels for chunking), Stretch `^1.2` (its `RetrieverBuilder` for weighted `rrf`, `linear` and `text_similarity_reranker`; its client for alias targets and inference) Impex `^4.0` and, through Tarmac, Cortex `^4.0`.

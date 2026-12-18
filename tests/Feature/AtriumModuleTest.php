@@ -148,6 +148,6 @@ it('pins the Atrium SDK as a development dependency of the module only, with a c
     expect($package['name'])->toBe('@refactor-circus/almanac-atrium')
         ->and($package['private'])->toBeTrue()
         ->and($package)->not->toHaveKey('dependencies')
-        ->and($package['devDependencies']['@refactor-circus/atrium'])->toBe('github:refactor-circus/atrium#71c347dd9be4c39da38fa43f0fdec7f84e96ea76&path:ui/sdk')
+        ->and($package['devDependencies']['@refactor-circus/atrium'])->toMatch('~^(github:refactor-circus/atrium#[0-9a-f]{40}&path:ui/sdk|file:\.\./\.\./Atrium--[^/]+/ui/sdk)$~', 'A released Atrium commit, or the unreleased Atrium worktree during suite integration (switch to the released ref before pushing).')
         ->and(almanacModulePath('atrium/pnpm-lock.yaml'))->toBeFile();
 });
