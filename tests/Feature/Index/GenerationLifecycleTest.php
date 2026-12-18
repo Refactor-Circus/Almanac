@@ -104,3 +104,46 @@ it('compares two indexes per sampled document', function (): void {
     expect($result['summary'])->toBe(['content-differs' => 1, 'extra' => 1, 'match' => 1, 'missing' => 1, 'missing-unpublished' => 1])
         ->and($this->search->searchBodies()[0]['query']['terms']['document'])->toHaveCount(5);
 });
+
+it('reports chunk-count-differs when a document has a different number of passages in each index', function (): void {
+    $document = DocumentModel::factory()->published()->create();
+    $hits = fn (array $passages): array => FakeSearchClient::response(array_map(fn (string $passage): array => ['_id' => uniqid(), '_source' => ['document' => $document->uuid, 'passage' => $passage]], $passages));
+    $this->search->respondWith($hits(['a', 'b']), $hits(['a']));
+
+    $result = app(CompareGenerationsAction::class)->execute(CompareGenerationsData::from(['from' => 'old', 'to' => 'new', 'seed' => 7]));
+
+    expect($result['summary'])->toBe(['chunk-count-differs' => 1])
+        ->and($result['documents'][0])->toMatchArray(['status' => 'chunk-count-differs', 'from' => 2, 'to' => 1]);
+});
+
+it('compares a foreign index by its slug key field', function (): void {
+    $document = DocumentModel::factory()->published()->create();
+    $hits = FakeSearchClient::response([['_id' => 'x', '_source' => ['slug' => $document->slug, 'passage' => 'a']]]);
+    $this->search->respondWith($hits, $hits);
+
+    $result = app(CompareGenerationsAction::class)->execute(CompareGenerationsData::from(['from' => 'old', 'to' => 'foreign', 'seed' => 7, 'key_field' => 'slug']));
+
+    expect($result['summary'])->toBe(['match' => 1])
+        ->and($result['documents'][0]['key'])->toBe($document->slug)
+        ->and($this->search->searchBodies()[0]['query']['terms']['slug'])->toBe([$document->slug])
+        ->and($this->search->searchBodies()[0]['_source'])->toBe(['slug', 'passage']);
+});
+
+it('reports only missing, missing-unpublished and extra in coverage-only mode', function (): void {
+    $same = DocumentModel::factory()->published()->create();
+    $differs = DocumentModel::factory()->published()->create();
+    $missing = DocumentModel::factory()->published()->create();
+    $unpublished = DocumentModel::factory()->create();
+    $extra = DocumentModel::factory()->published()->create();
+    $hits = fn (array $rows): array => FakeSearchClient::response(array_map(fn (array $row): array => ['_id' => uniqid(), '_source' => ['document' => $row[0], 'passage' => $row[1]]], $rows));
+
+    $this->search->respondWith(
+        $hits([[$same->uuid, 'a'], [$differs->uuid, 'b'], [$missing->uuid, 'c'], [$unpublished->uuid, 'd']]),
+        $hits([[$same->uuid, 'a'], [$differs->uuid, 'B'], [$differs->uuid, 'C'], [$extra->uuid, 'e']]),
+    );
+
+    $result = app(CompareGenerationsAction::class)->execute(CompareGenerationsData::from(['from' => 'old', 'to' => 'new', 'seed' => 7, 'coverage_only' => true]));
+
+    expect($result['summary'])->toBe(['extra' => 1, 'missing' => 1, 'missing-unpublished' => 1])
+        ->and(array_column($result['documents'], 'slug'))->toEqualCanonicalizing([$missing->slug, $unpublished->slug, $extra->slug]);
+});

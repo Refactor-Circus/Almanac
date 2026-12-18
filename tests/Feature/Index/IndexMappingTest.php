@@ -55,3 +55,25 @@ it('refuses an unnamed inference endpoint and chunks larger than its window', fu
     config()->set('almanac.chunking.max_tokens', 1024);
     expect(fn () => Pipeline::fromConfig())->toThrow(ConfigurationException::class, 'max_input_tokens');
 });
+
+it('loads a synonym set from a file of rules, skipping blank lines and comments', function (): void {
+    $file = (string) tempnam(sys_get_temp_dir(), 'almanac-synonyms-');
+    file_put_contents($file, "# hardware terms\nBC, backcheck\n\ncloser => door closer\n");
+
+    $this->artisan('almanac:synonyms:put', ['set' => 'hardware', 'file' => $file])
+        ->expectsOutputToContain('Loaded 2 rules into [hardware].')
+        ->assertSuccessful();
+    unlink($file);
+
+    expect($this->search->calls('putSynonyms'))->toBe([['hardware', [
+        ['id' => 'r1', 'synonyms' => 'BC, backcheck'],
+        ['id' => 'r2', 'synonyms' => 'closer => door closer'],
+    ]]]);
+});
+
+it('refuses a synonym file it cannot read and loads nothing', function (): void {
+    $this->artisan('almanac:synonyms:put', ['set' => 'hardware', 'file' => '/nonexistent/synonyms.txt'])
+        ->assertFailed();
+
+    expect($this->search->calls('putSynonyms'))->toBe([]);
+});

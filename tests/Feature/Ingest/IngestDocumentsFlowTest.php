@@ -163,3 +163,41 @@ it('sweeps as an initial ingest', function (): void {
     expect(app(Impex::class)->result($run))->toMatchArray(['documents' => 1, 'chunks_written' => 2])
         ->and($document->currentVersion()->status)->toBe(VersionStatus::Indexed);
 });
+
+it('picks up, in a window, a document whose expiry fell between a day before the window and the end of yesterday', function (): void {
+    ingestGeneration();
+    $this->travelTo('2026-12-18 11:00');
+    $expired = DocumentModel::factory()->published()->withChunks(1, VersionStatus::Indexed)->create(['expires_at' => '2026-12-17 12:00']);
+    DocumentModel::query()->whereKey($expired->id)->update(['updated_at' => '2026-12-01 08:00']);
+
+    $run = Flows::assertCompleted(Flows::run(IngestDocumentsFlow::SLUG, ['since' => '2026-12-18T09:00:00Z']));
+
+    expect(app(Impex::class)->result($run))->toMatchArray(['documents' => 1, 'removed' => 1]);
+});
+
+it('picks up, in a window, a document whose current version is pending or failed', function (): void {
+    ingestGeneration();
+    Tarmac::fakeParser(ingestParsed());
+    $this->travelTo('2026-12-18 11:00');
+    $pending = ingestDiskDocument();
+    $failed = DocumentModel::factory()->published()->withChunks(1, VersionStatus::Failed)->create();
+    DocumentModel::query()->whereKey([$pending->id, $failed->id])->update(['updated_at' => '2026-12-01 08:00']);
+
+    $run = Flows::assertCompleted(Flows::run(IngestDocumentsFlow::SLUG, ['since' => '2026-12-18T09:00:00Z']));
+
+    expect(app(Impex::class)->result($run)['documents'])->toBe(2)
+        ->and($pending->currentVersion()->status)->toBe(VersionStatus::Indexed);
+});
+
+it('leaves out of a window an unchanged document and one that expired before the lookback', function (): void {
+    ingestGeneration();
+    $this->travelTo('2026-12-18 11:00');
+    $unchanged = DocumentModel::factory()->published()->withChunks(1)->create();
+    $longExpired = DocumentModel::factory()->published()->withChunks(1, VersionStatus::Indexed)->create(['expires_at' => '2026-12-16 12:00']);
+    DocumentModel::query()->whereKey([$unchanged->id, $longExpired->id])->update(['updated_at' => '2026-12-01 08:00']);
+
+    $run = Flows::assertCompleted(Flows::run(IngestDocumentsFlow::SLUG, ['since' => '2026-12-18T09:00:00Z']));
+
+    expect(app(Impex::class)->result($run)['documents'])->toBe(0)
+        ->and($unchanged->currentVersion()->status)->toBe(VersionStatus::Chunked);
+});

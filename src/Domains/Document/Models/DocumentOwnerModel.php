@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Almanac\Domains\Document\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use RefactorCircus\Almanac\Database\Factories\DocumentOwnerFactory;
 use RefactorCircus\Almanac\Support\Tables;
 use RefactorCircus\Keystone\Models\Concerns\DispatchesModelEvents;
 
@@ -25,9 +27,17 @@ final class DocumentOwnerModel extends Model
 {
     use DispatchesModelEvents;
 
+    /** @use HasFactory<DocumentOwnerFactory> */
+    use HasFactory;
+
     public $timestamps = false;
 
     protected $guarded = ['id'];
+
+    protected static function newFactory(): DocumentOwnerFactory
+    {
+        return DocumentOwnerFactory::new();
+    }
 
     public function getTable(): string
     {

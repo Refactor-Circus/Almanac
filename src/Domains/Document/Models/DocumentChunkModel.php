@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Almanac\Domains\Document\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use RefactorCircus\Almanac\Database\Factories\DocumentChunkFactory;
 use RefactorCircus\Almanac\Domains\Document\Enums\ChunkKind;
 use RefactorCircus\Almanac\Support\Tables;
 use RefactorCircus\Keystone\Models\Concerns\DispatchesModelEvents;
@@ -35,9 +37,17 @@ final class DocumentChunkModel extends Model
 {
     use DispatchesModelEvents;
 
+    /** @use HasFactory<DocumentChunkFactory> */
+    use HasFactory;
+
     public $timestamps = false;
 
     protected $guarded = ['id'];
+
+    protected static function newFactory(): DocumentChunkFactory
+    {
+        return DocumentChunkFactory::new();
+    }
 
     public function getTable(): string
     {

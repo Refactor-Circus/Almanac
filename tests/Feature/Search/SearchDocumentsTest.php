@@ -7,6 +7,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 use RefactorCircus\Almanac\Domains\Index\Exceptions\SearchClusterException;
+use RefactorCircus\Almanac\Domains\Index\Support\IndexMapping;
 use RefactorCircus\Almanac\Domains\Search\Actions\SearchDocumentsAction;
 use RefactorCircus\Almanac\Domains\Search\Contracts\AccessScope;
 use RefactorCircus\Almanac\Domains\Search\Data\SearchDocumentsData;
@@ -377,4 +378,15 @@ it('matches nothing for a guest while guests are off', function (): void {
     expect($this->search->searchBodies()[0]['retriever']['rrf']['filter'][1])->toEqual(['bool' => ['must_not' => [['match_all' => (object) []]]]])
         ->and($this->search->searchBodies()[0]['retriever']['rrf']['filter'][2])->toBe(['range' => ['updated_at' => ['lte' => '2026-06-01T00:00:00Z']]])
         ->and($result['results'])->toBe([]);
+});
+
+it('applies a collection synonym analyzer to the lexical retriever only', function (): void {
+    config()->set('almanac.collections.manuals.synonyms', 'hardware');
+
+    searchDocuments(['query' => 'backcheck']);
+
+    [$lexical, $semantic] = $this->search->searchBodies()[0]['retriever']['rrf']['retrievers'];
+
+    expect($lexical['standard']['query']['bool']['must'][0]['multi_match']['analyzer'])->toBe(IndexMapping::synonymAnalyzer('hardware'))
+        ->and($semantic['standard']['query'])->toBe(semanticQuery('backcheck'));
 });

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Almanac\Domains\Index;
 
+use RefactorCircus\Almanac\Domains\Index\Console\Commands\ApiKeyRoleCommand;
 use RefactorCircus\Almanac\Domains\Index\Console\Commands\CompareGenerationsCommand;
 use RefactorCircus\Almanac\Domains\Index\Console\Commands\CreateGenerationCommand;
 use RefactorCircus\Almanac\Domains\Index\Console\Commands\DoctorCommand;
@@ -38,6 +39,7 @@ final class IndexServiceProvider extends ServiceProvider
                 RetireGenerationCommand::class,
                 CompareGenerationsCommand::class,
                 PutSynonymsCommand::class,
+                ApiKeyRoleCommand::class,
                 DoctorCommand::class,
             ]);
         }

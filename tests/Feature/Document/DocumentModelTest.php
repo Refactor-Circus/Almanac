@@ -6,7 +6,10 @@ use Illuminate\Support\Carbon;
 use RefactorCircus\Almanac\Domains\Document\Actions\DeleteDocumentAction;
 use RefactorCircus\Almanac\Domains\Document\Actions\WithdrawDocumentAction;
 use RefactorCircus\Almanac\Domains\Document\Enums\DocumentStatus;
+use RefactorCircus\Almanac\Domains\Document\Models\DocumentChunkModel;
 use RefactorCircus\Almanac\Domains\Document\Models\DocumentModel;
+use RefactorCircus\Almanac\Domains\Document\Models\DocumentOwnerModel;
+use RefactorCircus\Almanac\Domains\Document\Models\DocumentTermModel;
 use RefactorCircus\Almanac\Domains\Document\Resources\DocumentResource;
 use RefactorCircus\Almanac\Domains\Index\Models\IndexGenerationModel;
 use RefactorCircus\Almanac\Domains\Library\Contracts\PublicationRule;
@@ -74,4 +77,10 @@ it('renders a document resource with owners, terms and its version', function ()
         'version_status' => 'chunked',
         'chunk_count' => 2,
     ])->and((array) $array['owners'])->toBe(['manufacturer' => ['Acme']]);
+});
+
+it('has a factory for every document model', function (): void {
+    expect(DocumentOwnerModel::factory()->create()->document)->toBeInstanceOf(DocumentModel::class)
+        ->and(DocumentTermModel::factory()->create()->document)->toBeInstanceOf(DocumentModel::class)
+        ->and(DocumentChunkModel::factory()->create()->version->document)->toBeInstanceOf(DocumentModel::class);
 });

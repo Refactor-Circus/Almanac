@@ -110,6 +110,8 @@ Principals are opaque access tokens. The default `PrincipalResolver` gives a use
 
 **Guests.** `search.guests` (off by default) lets unauthenticated callers use the search, retrieve and read routes and tools with the `public` scope. Everything `public` in the index is then world-readable, anonymous agents included. The default route middleware still requires `auth:api`; with guests on, the search, retrieve and read routes are registered without it. Guest MCP access needs a route your app registers without authentication.
 
+**Per-audience keys (optional).** `php artisan almanac:index:api-key {public|internal} {--principal=*}` prints a create-API-key body whose role descriptor applies the same access clause as document-level security. A host that gives each audience its own read key then has the cluster enforce access too.
+
 ## Registering and ingesting
 
 Registering records a document; ingesting parses, chunks and indexes it. A registered document is `published` unless you say otherwise, so it becomes searchable on its next ingest. Register it as `draft` to keep it out.
@@ -266,7 +268,7 @@ php artisan almanac:eval:import-run hardware bm25.run --label=bm25
 ],
 ```
 
-`Almanac::dromedarySource()` returns a Dromedary source for the alias: one row per chunk, with the embeddings, principals and block boxes hidden, and notes that point meaning-based questions at `retrieve-passages-tool`. **Dromedary reads the index without Almanac's access scope.** The helper therefore refuses unless every collection is public-only. If your collections hold internal or restricted documents, give the read connection an API key whose role descriptor only reads `visibility: public` documents, then pass `assumeRestrictedKey: true`.
+`Almanac::dromedarySource()` returns a Dromedary source for the alias: one row per chunk, with the embeddings, principals and block boxes hidden, and notes that point meaning-based questions at `retrieve-passages-tool`. **Dromedary reads the index without Almanac's access scope.** The helper therefore refuses unless every collection is public-only. If your collections hold internal or restricted documents, give the read connection an API key whose role descriptor only reads `visibility: public` documents (`php artisan almanac:index:api-key public` prints the request body), then pass `assumeRestrictedKey: true`.
 
 ## Permissions
 

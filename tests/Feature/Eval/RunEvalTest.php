@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Auth\Access\AuthorizationException;
 use RefactorCircus\Almanac\Domains\Eval\Actions\RunEvalAction;
 use RefactorCircus\Almanac\Domains\Eval\Data\RunEvalData;
+use RefactorCircus\Almanac\Domains\Eval\Enums\JudgmentSource;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalQueryModel;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalSetModel;
 use RefactorCircus\Almanac\Domains\Index\Models\IndexGenerationModel;
@@ -61,3 +62,32 @@ it('runs from the command and compares with another run', function (): void {
 
     expect($set->runs()->pluck('target')->all())->toEqualCanonicalizing(['almanac', 'almanac-old']);
 });
+
+it('replays a chunk-level set through passage retrieval and ranks chunk keys', function (): void {
+    $set = EvalSetModel::factory()->chunks()->create();
+    EvalQueryModel::factory()->judged(['uuid-install:1' => 3])->create(['eval_set_id' => $set->id, 'key' => 'q1']);
+    $this->search->respondWith(fn () => FakeSearchClient::response([evalHit('brochure', 2.0), evalHit('install', 1.0)]));
+
+    $run = app(RunEvalAction::class)->execute($set, RunEvalData::from([]));
+
+    expect($run->queries['q1']['retrieved'])->toBe(['uuid-brochure:1', 'uuid-install:1'])
+        ->and($run->metric('mrr@10'))->toBe(0.5)
+        ->and($run->settings['level'])->toBe('chunk')
+        ->and($this->search->calls('search'))->toHaveCount(1)
+        ->and($this->search->calls('msearch'))->toBe([])
+        ->and($this->search->searchBodies()[0])->not->toHaveKey('collapse');
+});
+
+it('scores model judgments only when gate_on_model_judgments is on', function (bool $gateOnModelJudgments, float $mrr): void {
+    config()->set('almanac.eval.gate_on_model_judgments', $gateOnModelJudgments);
+    $set = EvalSetModel::factory()->create();
+    EvalQueryModel::factory()->judged(['install' => 3], JudgmentSource::Model)->create(['eval_set_id' => $set->id, 'key' => 'q1']);
+    $this->search->respondWith(fn () => FakeSearchClient::response([evalHit('install', 1.0)]));
+
+    $run = app(RunEvalAction::class)->execute($set, RunEvalData::from([]));
+
+    expect($run->metric('mrr@10'))->toBe($mrr);
+})->with([
+    'off' => [false, 0.0],
+    'on' => [true, 1.0],
+]);
