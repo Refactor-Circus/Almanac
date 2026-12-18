@@ -1,4 +1,18 @@
 id: 2026-12-18-1818-upstream-apis-atrium-module-typescript-c
 title: 'Upstream APIs, Atrium module, TypeScript client, Keen 4'
-status: shaping
+status: approved
 created: '2026-12-18 18:18'
+source:
+  brief: 'Owner follow-up to 2026-12-18-1321 (no ticket); no backwards compatibility needed'
+  approval: 'Choices decided during build (shape.md S-01..S-08), pending owner review'
+standards:
+  refactor-circus/standards:
+    version: dev-main
+    reference: d295e8d37ff0
+upstream:
+  tarmac: 'ring-master/2026-12-18-1803-delete-api-and-keen-4 (unmerged; needs the 0.3.0 release)'
+  stretch: 'ring-master/2026-12-18-1750-retrievers-and-inference-for-hybrid-sear (unmerged; needs 1.2.0)'
+  impex: 'ring-master/2026-12-18-1803-parked-flows-in-sync-runs-keen-4 (unmerged; needs 3.1.0 or 4.0.0)'
+  keen: 'ring-master/2026-12-18-1750-history-is-opt-in-per-package (unmerged; needs 4.0.0)'
+  keystone: 'ring-master/2026-12-18-1750-packages-own-their-mcp-tools (unmerged; needs 4.0.0)'
+  cortex: 'ring-master/2026-12-18-1804-keystone-4-and-keen-4 (unmerged; Tarmac needs a Cortex release on Keystone 4)'
