@@ -50,7 +50,7 @@ depends on: 5
 files: atrium/**, dist/atrium/**, composer.json (extra.atrium), tests/Feature/AtriumModuleTest.php, .github/workflows/tests.yml, README.md, CHANGELOG.md
 criteria: 15, 16, 17, 18, 19, 20
 
-- [ ] 6.1 Write the Vitest tests (integration manifest, pages, widgets, search source, accessibility) and the PHP build-staleness test
-- [ ] 6.2 Build the module: routes, screens, pages, widgets, search source, locale, integration.json; build into dist/atrium; declare extra.atrium
-- [ ] 6.3 CI client and atrium jobs; README and CHANGELOG
-- [ ] 6.4 Run `pnpm typecheck && pnpm test && pnpm build` in atrium/ and composer test:unit; all green
+- [x] 6.1 Write the Vitest tests (integration manifest, pages, widgets, search source, accessibility) and the PHP build-staleness test
+- [x] 6.2 Build the module: routes, screens, pages, widgets, search source, locale, integration.json; build into dist/atrium; declare extra.atrium
+- [x] 6.3 CI client and atrium jobs; README and CHANGELOG
+- [x] 6.4 Run `pnpm typecheck && pnpm test && pnpm build` in atrium/ and composer test:unit; all green

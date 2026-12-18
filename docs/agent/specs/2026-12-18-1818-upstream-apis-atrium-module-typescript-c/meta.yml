@@ -1,6 +1,6 @@
 id: 2026-12-18-1818-upstream-apis-atrium-module-typescript-c
 title: 'Upstream APIs, Atrium module, TypeScript client, Keen 4'
-status: in-progress
+status: done
 created: '2026-12-18 18:18'
 source:
   brief: 'Owner follow-up to 2026-12-18-1321 (no ticket); no backwards compatibility needed'
