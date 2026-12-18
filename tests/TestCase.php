@@ -173,6 +173,7 @@ abstract class TestCase extends Orchestra
                     'label' => 'Notes',
                     'disk' => 'library',
                     'prefix' => 'notes',
+                    'taxonomies' => ['topic'],
                     'visibility_default' => 'public',
                     'allow_visibilities' => ['public'],
                 ],
