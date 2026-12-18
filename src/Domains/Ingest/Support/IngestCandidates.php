@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RefactorCircus\Almanac\Domains\Ingest\Support;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use RefactorCircus\Almanac\Domains\Document\Enums\VersionStatus;
 use RefactorCircus\Almanac\Domains\Document\Models\DocumentModel;
@@ -88,7 +89,7 @@ final readonly class IngestCandidates implements BatchSource
         return $query->where(fn (Builder $query) => $query
             ->changedSince($since)
             ->orWhere(fn (Builder $query) => $query->expiredBetween($since->copy()->subDay(), Carbon::now()->subDay()->endOfDay()))
-            ->orWhereExists(fn ($exists) => $exists
+            ->orWhereExists(fn (QueryBuilder $exists) => $exists
                 ->selectRaw('1')
                 ->from($versions)
                 ->whereColumn("{$versions}.document_id", "{$documents}.id")

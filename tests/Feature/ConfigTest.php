@@ -49,9 +49,11 @@ it('lands dormant, with safe defaults', function (): void {
 it('reads every integration flag strictly, with its env override', function (string $env, array $path, bool $default): void {
     $read = fn (array $config): mixed => array_reduce($path, fn (mixed $carry, string $key): mixed => $carry[$key], $config);
 
-    expect($read(almanacConfig()))->toBe($default)
-        ->and($read(almanacConfig([$env => $default ? 'false' : 'true'])))->toBe(! $default)
-        ->and($read(almanacConfig([$env => 'nonsense'])))->toBeFalse();
+    $production = ['APP_ENV' => 'production'];
+
+    expect($read(almanacConfig($production)))->toBe($default)
+        ->and($read(almanacConfig([...$production, $env => $default ? 'false' : 'true'])))->toBe(! $default)
+        ->and($read(almanacConfig([...$production, $env => 'nonsense'])))->toBeFalse();
 })->with([
     'routes' => ['ALMANAC_ROUTES_ENABLED', ['routes', 'enabled'], true],
     'web mcp' => ['ALMANAC_MCP_WEB_ENABLED', ['mcp', 'web', 'enabled'], true],
@@ -63,3 +65,8 @@ it('reads every integration flag strictly, with its env override', function (str
     'rerank' => ['ALMANAC_RERANK_ENABLED', ['search', 'rerank', 'enabled'], false],
     'query in events' => ['ALMANAC_EVENTS_INCLUDE_QUERY', ['search', 'events', 'include_query'], true],
 ]);
+
+it('serves the local MCP server only in the local environment', function (): void {
+    expect(almanacConfig(['APP_ENV' => 'local'])['mcp']['local']['enabled'])->toBeTrue()
+        ->and(almanacConfig(['APP_ENV' => 'production'])['mcp']['local']['enabled'])->toBeFalse();
+});

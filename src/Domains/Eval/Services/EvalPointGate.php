@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Almanac\Domains\Eval\Services;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalRunModel;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalSetModel;
@@ -103,7 +104,7 @@ final class EvalPointGate implements PointGate
     {
         return EvalRunModel::query()
             ->where('eval_set_id', $set->id)
-            ->where(fn ($query) => $query->where('generation_id', $generation->id)->orWhere('target', $generation->name))
+            ->where(fn (Builder $query) => $query->where('generation_id', $generation->id)->orWhere('target', $generation->name))
             ->latest('id')
             ->first();
     }

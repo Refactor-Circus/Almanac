@@ -7,6 +7,7 @@ namespace RefactorCircus\Almanac\Domains\Library\Services;
 use Illuminate\Support\Carbon;
 use RefactorCircus\Almanac\Domains\Document\Enums\DocumentStatus;
 use RefactorCircus\Almanac\Domains\Document\Models\DocumentModel;
+use RefactorCircus\Almanac\Domains\Document\Models\DocumentTermModel;
 use RefactorCircus\Almanac\Domains\Library\Contracts\PublicationRule;
 
 /**
@@ -44,6 +45,6 @@ final class ConfiguredPublicationRule implements PublicationRule
             return false;
         }
 
-        return $document->terms->contains(fn ($term): bool => $term->taxonomy === 'type' && in_array($term->value, $collection->publishableTypes, true));
+        return $document->terms->contains(fn (DocumentTermModel $term): bool => $term->taxonomy === 'type' && in_array($term->value, $collection->publishableTypes, true));
     }
 }

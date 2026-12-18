@@ -6,6 +6,7 @@ namespace RefactorCircus\Almanac\Domains\Ingest\Support;
 
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use RefactorCircus\Impex\Domains\Run\Enums\RunStatus;
 use RefactorCircus\Impex\Domains\Run\Models\RunModel;
@@ -42,7 +43,7 @@ final class ImportWindow
         $runs = RunModel::query()
             ->where('flow', $slug)
             ->where('status', RunStatus::Completed->value)
-            ->when($exceptRun !== null, fn ($query) => $query->whereKeyNot($exceptRun))
+            ->when($exceptRun !== null, fn (Builder $query) => $query->whereKeyNot($exceptRun))
             ->orderByDesc('started_at')
             ->orderByDesc('id')
             ->limit(self::LOOKBACK)

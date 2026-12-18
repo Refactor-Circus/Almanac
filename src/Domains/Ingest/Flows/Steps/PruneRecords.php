@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RefactorCircus\Almanac\Domains\Ingest\Flows\Steps;
 
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 use RefactorCircus\Almanac\Domains\Document\Enums\VersionStatus;
 use RefactorCircus\Almanac\Domains\Document\Models\DocumentModel;
@@ -39,7 +40,7 @@ final class PruneRecords
         $documents = 0;
         $trashedBefore = Carbon::now()->subDays($this->days('trashed_days'));
 
-        DocumentModel::onlyTrashed()->where('deleted_at', '<', $trashedBefore)->orderBy('id')->chunkById(self::BATCH, function ($batch) use (&$documents): void {
+        DocumentModel::onlyTrashed()->where('deleted_at', '<', $trashedBefore)->orderBy('id')->chunkById(self::BATCH, function (EloquentCollection $batch) use (&$documents): void {
             foreach ($batch as $document) {
                 $this->writer->removeDocument($document);
             }

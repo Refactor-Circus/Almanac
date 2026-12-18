@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Almanac\Domains\Ingest\Flows\Steps;
 
+use Illuminate\Database\Eloquent\Builder;
 use RefactorCircus\Almanac\Domains\Document\Actions\RegisterDocumentAction;
 use RefactorCircus\Almanac\Domains\Document\Actions\WithdrawDocumentAction;
 use RefactorCircus\Almanac\Domains\Document\Data\RegisterDocumentData;
@@ -32,7 +33,7 @@ final class SyncSourceItem
             $source = $item['external_source'] ?? null;
             $documents = DocumentModel::query()
                 ->where('external_id', $item['external_id'] ?? '')
-                ->when($source !== null, fn ($query) => $query->where('external_source', $source))
+                ->when($source !== null, fn (Builder $query) => $query->where('external_source', $source))
                 ->where('status', '!=', DocumentStatus::Withdrawn->value)
                 ->get();
 

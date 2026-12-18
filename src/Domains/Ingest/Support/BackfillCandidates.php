@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Almanac\Domains\Ingest\Support;
 
+use Illuminate\Database\Eloquent\Builder;
 use RefactorCircus\Almanac\Domains\Document\Models\DocumentModel;
 use RefactorCircus\Impex\Domains\Batch\Contracts\BatchSource;
 use RefactorCircus\Impex\Domains\Batch\Data\BatchChunk;
@@ -23,7 +24,7 @@ final readonly class BackfillCandidates implements BatchSource
     public function chunk(?string $cursor, int $size): BatchChunk
     {
         $documents = DocumentModel::query()->published()
-            ->when($cursor !== null, fn ($query) => $query->where('id', '>', (int) $cursor))
+            ->when($cursor !== null, fn (Builder $query) => $query->where('id', '>', (int) $cursor))
             ->orderBy('id')
             ->limit($size)
             ->get(['id', 'uuid']);

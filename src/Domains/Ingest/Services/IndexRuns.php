@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Almanac\Domains\Ingest\Services;
 
+use Illuminate\Database\Eloquent\Builder;
 use RefactorCircus\Almanac\Domains\Document\Models\DocumentModel;
 use RefactorCircus\Almanac\Domains\Ingest\Flows\IndexDocumentFlow;
 use RefactorCircus\Impex\Domains\Run\Models\RunModel;
@@ -28,7 +29,7 @@ final class IndexRuns
         $base = "{$purpose}:{$document->uuid}:{$versionKey}";
         $runs = RunModel::query()
             ->where('flow', IndexDocumentFlow::SLUG)
-            ->where(fn ($query) => $query->where('idempotency_key', $base)->orWhere('idempotency_key', 'like', $base.':%'))
+            ->where(fn (Builder $query) => $query->where('idempotency_key', $base)->orWhere('idempotency_key', 'like', $base.':%'))
             ->get();
         $active = $runs->first(fn (RunModel $run): bool => $run->status->isActive());
 
