@@ -11,7 +11,6 @@ use RefactorCircus\Almanac\Domains\Index\Models\IndexGenerationModel;
 use RefactorCircus\Almanac\Domains\Ingest\Actions\PurgeDocumentAction;
 use RefactorCircus\Almanac\Domains\Ingest\Actions\ReconcileDocumentAction;
 use RefactorCircus\Almanac\Domains\Ingest\Data\PurgeDocumentData;
-use RefactorCircus\Impex\Impex;
 use RefactorCircus\Impex\Testing\Flows;
 use RefactorCircus\Tarmac\Domains\Document\Models\DocumentModel as TarmacDocumentModel;
 use RefactorCircus\Tarmac\Facades\Tarmac;
@@ -38,13 +37,13 @@ it('purges the Tarmac documents too when asked', function (): void {
     ingestGeneration();
     Tarmac::fakeParser(ingestParsed());
     $document = ingestDiskDocument();
-    Flows::assertCompleted(app(Impex::class)->run('almanac:index-document', [$document->uuid, $document->version_key]));
+    Flows::assertCompleted(Flows::run('almanac:index-document', [$document->uuid, $document->version_key]));
 
     app(PurgeDocumentAction::class)->execute($document->refresh(), PurgeDocumentData::from([]));
     expect(TarmacDocumentModel::query()->count())->toBe(1);
 
     $second = ingestDiskDocument('second');
-    Flows::assertCompleted(app(Impex::class)->run('almanac:index-document', [$second->uuid, $second->version_key]));
+    Flows::assertCompleted(Flows::run('almanac:index-document', [$second->uuid, $second->version_key]));
     app(PurgeDocumentAction::class)->execute($second->refresh(), PurgeDocumentData::from(['purge_tarmac' => true]));
 
     expect(TarmacDocumentModel::query()->count())->toBe(1);

@@ -47,7 +47,7 @@ it('re-chunks every version from its stored parse first when asked', function ()
     /** The ingest writes to the building generation too, so the re-chunked chunks come out unchanged. */
     Tarmac::fakeParser(ingestParsed());
     $document = ingestDiskDocument();
-    Flows::assertCompleted(app(Impex::class)->run('almanac:ingest', [null, null, true]));
+    Flows::assertCompleted(Flows::run('almanac:ingest', [null, null, true]));
     $document->currentVersion()->forceFill(['chunker_hash' => 'stale'])->save();
 
     $run = Flows::assertCompleted(Flows::run(BackfillGenerationFlow::SLUG, [$this->building->uuid, true]));

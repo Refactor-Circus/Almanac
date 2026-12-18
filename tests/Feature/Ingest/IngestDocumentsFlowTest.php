@@ -148,7 +148,7 @@ it('waits for an older run when initial, then runs beside it after max_waits wit
     config()->set('almanac.overlap.max_waits', 1);
     olderRun(IngestDocumentsFlow::SLUG, RunStatus::Running);
 
-    $run = Flows::assertWaiting(app(Impex::class)->run(IngestDocumentsFlow::SLUG, [null, null, true]));
+    $run = Flows::assertWaiting(Flows::run(IngestDocumentsFlow::SLUG, [null, null, true]));
     Flows::travelTo(Carbon::now()->addMinutes(6));
 
     expect(app(Impex::class)->result(Flows::assertCompleted($run)))->not->toHaveKey('skipped');

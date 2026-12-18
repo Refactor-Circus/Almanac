@@ -28,13 +28,13 @@ beforeEach(function (): void {
 });
 
 /**
- * Started the way the ingest starts it (on the queue, inline in tests), not
- * with Flows::run: Impex's runSync drives a parked signal step as if it were
- * an action, so a run waiting on `parsed` could never time out.
+ * Run inline with Impex's runSync (Flows::run): a run that parks on the
+ * `parsed` signal comes back waiting, and resumes once the signal arrives
+ * or its timeout fires.
  */
 function indexDocument(DocumentModel $document, bool $reparse = false, ?string $versionKey = null): RunModel
 {
-    return app(Impex::class)->run(IndexDocumentFlow::SLUG, [$document->uuid, $versionKey ?? (string) $document->version_key, $reparse]);
+    return Flows::run(IndexDocumentFlow::SLUG, [$document->uuid, $versionKey ?? (string) $document->version_key, $reparse]);
 }
 
 it('adopts, parses, chunks, warms, writes and marks a disk document indexed', function (): void {
@@ -123,19 +123,21 @@ it('marks a parse that failed unparseable', function (): void {
         ->and($this->search->calls('bulk'))->toBe([]);
 });
 
-it('waits for the parsed signal while Tarmac works in the background', function (): void {
+it('parks on the parsed signal under runSync while Tarmac works in the background, then resumes once', function (): void {
     config()->set('tarmac.flows.sync', false);
     config()->set('tarmac.limits.poll_seconds', 60);
     Tarmac::fakeParser(ingestParsed(), polls: 1);
     $document = ingestDiskDocument();
 
     $run = Flows::assertWaiting(indexDocument($document));
-    expect($document->currentVersion()->status)->toBe(VersionStatus::Parsing);
+    expect($document->currentVersion()->status)->toBe(VersionStatus::Parsing)
+        ->and($this->search->calls('bulk'))->toBe([]);
 
     Flows::travelTo(Carbon::now()->addMinutes(2));
 
     expect(Flows::assertCompleted($run)->status)->toBe(RunStatus::Completed)
         ->and($document->currentVersion()->status)->toBe(VersionStatus::Indexed)
+        ->and($this->search->calls('bulk'))->toHaveCount(1)
         ->and($this->search->documents($this->generation->name))->toHaveCount(2);
 });
 
