@@ -1,0 +1,13 @@
+{
+  "key": "almanac",
+  "shared_api": "2.0",
+  "root": "../../atrium",
+  "inputs": [
+    "src",
+    "../client/src",
+    "package.json",
+    "vite.config.ts",
+    "pnpm-lock.yaml"
+  ],
+  "hash": "c8a14353bf9f864c8fcd7f9fb2cff564df7031b778c1e317a34026ef1e5539e6"
+}

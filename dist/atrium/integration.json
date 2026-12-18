@@ -1,0 +1,105 @@
+{
+  "$schema": "../node_modules/@refactor-circus/atrium/schema/integration.schema.json",
+  "version": 1,
+  "key": "almanac",
+  "label": "Almanac",
+  "features": [
+    "almanac.atrium"
+  ],
+  "navigation": [
+    {
+      "label": "Library",
+      "path": "/almanac/library",
+      "icon": "i-lucide-library",
+      "group": "Knowledge",
+      "sort": 50
+    },
+    {
+      "label": "Search playground",
+      "path": "/almanac/search",
+      "icon": "i-lucide-text-search",
+      "group": "Knowledge",
+      "sort": 51
+    },
+    {
+      "label": "Evals",
+      "path": "/almanac/evals",
+      "icon": "i-lucide-flask-conical",
+      "group": "Knowledge",
+      "sort": 52
+    },
+    {
+      "label": "Index generations",
+      "path": "/almanac/generations",
+      "icon": "i-lucide-layers",
+      "group": "Knowledge",
+      "sort": 53
+    }
+  ],
+  "widgets": [
+    {
+      "key": "almanac.library-overview",
+      "label": "Library overview",
+      "description": "How many documents each collection holds.",
+      "icon": "i-lucide-library",
+      "size": {
+        "width": 4,
+        "height": 2
+      }
+    },
+    {
+      "key": "almanac.live-generation",
+      "label": "Live index generation",
+      "description": "The index generation the search alias points at, and any still building.",
+      "icon": "i-lucide-layers",
+      "size": {
+        "width": 4,
+        "height": 2
+      }
+    },
+    {
+      "key": "almanac.latest-eval-run",
+      "label": "Latest eval run",
+      "description": "The newest eval run of any set, with its primary metric.",
+      "icon": "i-lucide-flask-conical",
+      "size": {
+        "width": 4,
+        "height": 2
+      }
+    }
+  ],
+  "search_sources": [
+    {
+      "key": "almanac",
+      "label": "Documents",
+      "icon": "i-lucide-file-text"
+    }
+  ],
+  "screens": [
+    {
+      "key": "almanac.library",
+      "kind": "list",
+      "path": "/almanac/library"
+    },
+    {
+      "key": "almanac.document",
+      "kind": "detail",
+      "path": "/almanac/documents/:document"
+    },
+    {
+      "key": "almanac.search",
+      "kind": "detail",
+      "path": "/almanac/search"
+    },
+    {
+      "key": "almanac.evals",
+      "kind": "list",
+      "path": "/almanac/evals"
+    },
+    {
+      "key": "almanac.generations",
+      "kind": "list",
+      "path": "/almanac/generations"
+    }
+  ]
+}
