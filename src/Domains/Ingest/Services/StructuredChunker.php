@@ -15,11 +15,11 @@ use RefactorCircus\Almanac\Domains\Ingest\Support\SourceBlock;
  * The default chunker (AC 25): reads Tarmac's blocks in reading order,
  * drops page headers and footers, and packs the rest by structure.
  *
- * Tarmac reports no heading level (AC 91 is not built), so levels come from
- * the Markdown `#` marks it keeps in block text (B-13): `## Foo` is level 2,
- * doubled marks such as `## ## Foo` count once; a `title` block is level 1
- * and a `heading` block without marks is level 2. A one-line text block
- * that starts with marks is a heading too.
+ * A heading's level is the one Tarmac reports on the block (`landing-ai`
+ * does). Without one, it comes from Markdown `#` marks a parser kept in the
+ * text: `## Foo` is level 2, doubled marks such as `## ## Foo` count once;
+ * a `title` block is level 1 and a `heading` block with neither is level 2.
+ * A one-line text block that starts with marks is a heading too.
  */
 final class StructuredChunker implements Chunker
 {
@@ -42,11 +42,12 @@ final class StructuredChunker implements Chunker
 
     private function pack(SourceBlock $block): ?PackedBlock
     {
-        [$level, $text] = self::heading($block->text);
+        [$marks, $text] = self::heading($block->text);
+        $level = $block->level ?? $marks;
 
         return match ($block->type) {
             'header', 'footer', 'marginalia', 'page_header', 'page_footer', 'page_number' => null,
-            'title' => new PackedBlock(BlockRole::Heading, $text, $block->page, $block->ref, $block->box, 1),
+            'title' => new PackedBlock(BlockRole::Heading, $text, $block->page, $block->ref, $block->box, $block->level ?? 1),
             'heading' => new PackedBlock(BlockRole::Heading, $text, $block->page, $block->ref, $block->box, $level ?? 2),
             'table' => new PackedBlock(BlockRole::Table, $block->text, $block->page, $block->ref, $block->box),
             'figure' => new PackedBlock(BlockRole::Figure, $block->text, $block->page, $block->ref, $block->box),

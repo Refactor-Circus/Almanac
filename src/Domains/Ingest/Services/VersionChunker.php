@@ -84,6 +84,7 @@ final class VersionChunker
             $block->type->value,
             $block->text,
             $block->box()?->toArray(),
+            $block->level,
         ))->all());
 
         return $this->store($document, $version, $this->chunker->chunk(new ChunkSource($document->title, $settings, $blocks)), $settings, [

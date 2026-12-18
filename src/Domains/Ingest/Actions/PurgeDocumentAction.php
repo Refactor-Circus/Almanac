@@ -14,8 +14,7 @@ use RefactorCircus\Almanac\Domains\Ingest\Events\DocumentPurgedActionEvent;
 use RefactorCircus\Almanac\Domains\Ingest\Events\DocumentPurgingActionEvent;
 use RefactorCircus\Almanac\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
-use RefactorCircus\Tarmac\Domains\Document\Actions\DeleteDocumentAction as DeleteTarmacDocumentAction;
-use RefactorCircus\Tarmac\Domains\Document\Models\DocumentModel as TarmacDocumentModel;
+use RefactorCircus\Tarmac\Facades\Tarmac;
 
 /**
  * Erase a document at once (AC 34, `almanac.documents.purge`): its entries
@@ -46,8 +45,8 @@ final class PurgeDocumentAction extends Action
         });
 
         if ($data->purgeTarmac) {
-            foreach (TarmacDocumentModel::query()->whereIn('uuid', $tarmac)->get() as $tarmacDocument) {
-                app(DeleteTarmacDocumentAction::class)->execute($tarmacDocument);
+            foreach ($tarmac as $uuid) {
+                Tarmac::delete($uuid);
             }
         }
 

@@ -12,7 +12,7 @@ use RefactorCircus\Almanac\Domains\Ingest\Support\ChunkSource;
 use RefactorCircus\Almanac\Domains\Ingest\Support\SourceBlock;
 
 /**
- * @param  list<array{0: string, 1: string, 2?: int}>  $blocks  [type, text, page]
+ * @param  list<array{0: string, 1: string, 2?: int, 3?: int}>  $blocks  [type, text, page, heading level]
  * @return list<ChunkData>
  */
 function structuredChunks(array $blocks, ?ChunkerSettings $settings = null): array
@@ -21,7 +21,7 @@ function structuredChunks(array $blocks, ?ChunkerSettings $settings = null): arr
 
     foreach ($blocks as $index => $block) {
         $page = $block[2] ?? 1;
-        $source[] = new SourceBlock("p{$page}-b{$index}", $page, $block[0], $block[1], ['left' => 0.1, 'top' => 0.1, 'width' => 0.8, 'height' => 0.1]);
+        $source[] = new SourceBlock("p{$page}-b{$index}", $page, $block[0], $block[1], ['left' => 0.1, 'top' => 0.1, 'width' => 0.8, 'height' => 0.1], $block[3] ?? null);
     }
 
     return (new StructuredChunker(new ChunkPacker(new CharacterTokenEstimator)))
@@ -64,6 +64,23 @@ it('reads heading levels from Markdown marks, counting doubled marks once', func
     expect($chunks)->toHaveCount(1)
         ->and($chunks[0]->sectionPath)->toBe(['Part one', 'Overview'])
         ->and($chunks[0]->content)->toBe("## Overview\n\nBody one.\n\n#### Detail\n\nBody two.");
+});
+
+it('takes the heading level Tarmac reports over Markdown marks', function (): void {
+    $chunks = structuredChunks([
+        ['title', 'Installation', 1, 1],
+        ['heading', 'Mounting', 1, 2],
+        ['text', 'Fix the bracket to the frame.'],
+        ['heading', '# Screws', 1, 3],
+        ['text', 'Use the long screws.'],
+        ['text', 'Adjusting', 1, 2],
+        ['text', 'Turn the valve clockwise.'],
+    ]);
+
+    expect($chunks)->toHaveCount(2)
+        ->and($chunks[0]->sectionPath)->toBe(['Installation', 'Mounting'])
+        ->and($chunks[0]->content)->toContain('### Screws')
+        ->and($chunks[1]->sectionPath)->toBe(['Installation', 'Adjusting']);
 });
 
 it('drops page headers and footers', function (): void {

@@ -131,9 +131,7 @@ arch('Tarmac is reached only through its facade, its models, its settled event a
             && ! preg_match('/^RefactorCircus\\\\Tarmac\\\\Domains\\\\\w+\\\\(Models|Enums)\\\\/', $import)
             && $import !== 'RefactorCircus\Tarmac\Domains\Parse\Events\ParseSettledActionEvent'
             // The types of the facade's own fakeParser(), which Almanac::fakeParser() passes on.
-            && ! in_array($import, ['RefactorCircus\Tarmac\Domains\Parse\Support\ParsedDocument', 'RefactorCircus\Tarmac\Domains\Parse\Testing\FakeParser'], true)
-            // Purging a Tarmac document: Tarmac's facade has no delete yet (follow-up: Tarmac::delete()).
-            && $import !== 'RefactorCircus\Tarmac\Domains\Document\Actions\DeleteDocumentAction') !== [];
+            && ! in_array($import, ['RefactorCircus\Tarmac\Domains\Parse\Support\ParsedDocument', 'RefactorCircus\Tarmac\Domains\Parse\Testing\FakeParser'], true)) !== [];
     })))
     ->toBeEmpty();
 
