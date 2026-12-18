@@ -1,0 +1,14 @@
+id: 2026-12-18-1321-almanac-v0-1-document-library-with-hybri
+title: 'Almanac v0.1: document library with hybrid search and RAG retrieval'
+status: approved
+created: '2026-12-18 13:21'
+source:
+  draft: '<host-app>/docs/agent/product/parity/new-packages/resource-search (revision 2, 2026-12-18)'
+  approval: 'Draft approved by the product owner; open questions delegated and decided during build (shape.md B-01..B-17), pending owner review'
+standards:
+  refactor-circus/standards:
+    version: dev-main
+    reference: d295e8d37ff0
+upstream:
+  tarmac: 'ring-master/2026-12-18-1307-landingai-parser (unmerged; composer.json needs the ^0.3 release)'
+  stretch: 'none (in-package fallbacks, B-15)'
