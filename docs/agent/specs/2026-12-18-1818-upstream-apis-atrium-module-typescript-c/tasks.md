@@ -41,9 +41,9 @@ depends on: 4
 files: client/**, bin/client-stamp.php, composer.json (scripts), tests/Feature/OpenApiTest.php, .gitignore
 criteria: 13, 14
 
-- [ ] 5.1 Write the OpenApiTest stamp check (fails on a stale client)
-- [ ] 5.2 Add `client/` (package, tsconfig, index.ts, generated schema, dist), `bin/client-stamp.php`, `composer client:generate`
-- [ ] 5.3 Run composer test:unit and `npm --prefix client run typecheck`; all green
+- [x] 5.1 Write the OpenApiTest stamp check (fails on a stale client)
+- [x] 5.2 Add `client/` (package, tsconfig, index.ts, generated schema, dist), `bin/client-stamp.php`, `composer client:generate`
+- [x] 5.3 Run composer test:unit and `npm --prefix client run typecheck`; all green
 
 ## Group 6: Atrium module and CI
 depends on: 5
