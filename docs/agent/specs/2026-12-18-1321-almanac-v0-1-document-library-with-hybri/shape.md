@@ -295,4 +295,7 @@ See standards.md. The main ones:
 - errors/exceptions;
 - testing/test-layers, arch-tests.
 
-Standards retrospective: done at verification (see verification.md).
+Standards retrospective (2026-12-18): no changes to the shared standards. This package cannot edit them; `ringside propose` is the route for that. Two deviations are logged in `docs/agent/standards-feedback.md`, and one spec-level deviation is logged alongside them:
+- `testing/arch-tests`: a file-only action is exempt from the transaction rule. Candidate standard change: the Keystone helper should skip `Filesystem` calls.
+- `architecture/dependencies`: Tarmac's internal delete action and its fake-parser types are reached directly.
+- AC 65: MCP validation errors are `isError` results, not protocol errors.

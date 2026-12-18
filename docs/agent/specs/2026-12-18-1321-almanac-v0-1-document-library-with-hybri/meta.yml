@@ -1,6 +1,6 @@
 id: 2026-12-18-1321-almanac-v0-1-document-library-with-hybri
 title: 'Almanac v0.1: document library with hybrid search and RAG retrieval'
-status: approved
+status: done
 created: '2026-12-18 13:21'
 source:
   draft: '<host-app>/docs/agent/product/parity/new-packages/resource-search (revision 2, 2026-12-18)'

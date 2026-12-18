@@ -536,3 +536,57 @@ src/
   Domains/Search/{Actions/{SearchDocuments,RetrievePassages,ReadDocument}Action.php, Data/*, Contracts/{AccessScope,PrincipalResolver,QueryPreprocessor}.php, Support/{ScopedQuery,RetrieverBody,Facets,Citations,Budget}.php, Http/*, Mcp/{Server,Tools/*,Resources/DocumentPageResource.php,Requests/*}, Events/*}
   Domains/Eval/{Models/*, Actions/{ImportEvalSet,RunEval,RecordJudgments}Action.php, Support/{Metrics,PairedTest,TrecFormat}.php, Console/*, Http/*, Mcp/*}
 ```
+
+## As built
+
+Recorded at verification, 2026-12-18. Decisions B-01..B-17 (shape.md) were made during the build and are pending owner review.
+
+**Dependencies**
+- `composer.json` requires `refactor-circus/tarmac: ^0.3`, but no such release exists yet. Locally the gitignored `composer.local.overrides.json` links the unmerged Tarmac job worktree `Tarmac--2026-12-18-1307-landingai-parser` as `0.3.x-dev`. CI cannot install until that branch is merged and `0.3.0` is tagged. Tarmac did not build AC 91, so headings take their level from the Markdown `#` marks.
+- Stretch is unchanged (B-15). `StretchSearchClient` and `StretchInferenceWarmer` reach the native client for `inference`, alias targets and the rerank, linear and weighted-rrf bodies.
+
+**Layout differences from the planned tree**
+- There is no `AliasReader`: alias reads are `SearchClient::aliasTargets()`.
+- `PairedTest` shipped as `Eval\Support\PairedRandomisation`, with a seeded Park-Miller generator; SplitMix64 overflows PHP integers.
+- `ImportDocumentPagesAction`, `PurgeDocumentAction` and backfill live in the Ingest domain.
+- `ExportMarkdownAction` and the directory flow live in the Library domain.
+- No `ChunkVersionAction`, `EnsureGenerationAction` or `PruneDocumentsFlow`. Their work is done by `ReconcileDocumentAction`, by `ChunkWriter::checkedTargets()` inside the ingest flow and by `PruneFlow` respectively.
+- `almanac:index:api-key {public|internal} {--principal=*}` (`ApiKeyRoleCommand`) prints a create-API-key body. Its document-level-security query is `AccessFilter::clause()`.
+
+**Behaviour worth knowing**
+- A registered document is `published` by default.
+- MCP validation failures are `isError` tool results, not protocol errors (AC 65). laravel/mcp 1.4 converts the `ValidationException`.
+- The ingest route and `ingest-document-tool` run `ReconcileDocumentAction` for that one document. They return its outcome (written, rechunked, started, removed or skipped), and the route answers 202.
+- MCP answers leave out block boxes; HTTP keeps them.
+- Search, as built:
+  - The facet sampler runs lexical or semantic, never both.
+  - A failing reranker is retried once without reranking.
+  - Quoted phrases are `must` clauses.
+  - The synonym analyzer applies to the whole `multi_match`.
+  - A search with no query returns facets only.
+  - Reads go through the index.
+  - Retrieval may return fewer than `top_k` passages after the per-document cap and the budget.
+- Idempotency keys for repeat index runs take a `:n` suffix.
+- `openapi.json` is generated against the default config (no collections), so the collection enum is empty.
+- `ExportMarkdownAction` is exempt from the transaction arch rule: it writes files, not rows.
+
+**Not run**
+- The opt-in cluster suite (`tests/Feature/Cluster`, `ALMANAC_TEST_CLUSTER`). No local Elasticsearch was available, and the build started no services.
+- The Q12 cluster checks are still to be done on a real 9.x cluster:
+  - the `rrf` retriever with `filter`;
+  - `collapse` with `inner_hits` under a retriever;
+  - `semantic_text` with chunking strategy `none`, filled through `copy_to`;
+  - a partial update not re-running inference;
+  - the rerank, `linear` and weighted-`rrf` bodies;
+  - the synonyms API;
+  - the doctor's own checks.
+
+**Follow-ups**
+- Tarmac:
+  - merge the LandingAI parser and `Tarmac::adopt()`, then tag `0.3.0`;
+  - add `Tarmac::delete()`, so purge stops calling the internal `DeleteDocumentAction`;
+  - AC 91: heading levels and `pageMarkdown()`.
+- Stretch:
+  - `ClientContract::inference()` and `aliasTargets()`;
+  - `RetrieverBuilder::textSimilarityReranker()`, `linear()` and weighted `rrf()`.
+- Impex: `runSync` / `Flows::run` mishandles parked signal and timer steps. Found by the ingest work; not fixed here because Impex is a sibling.
