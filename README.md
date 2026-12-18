@@ -2,66 +2,244 @@
     <h1>Almanac</h1>
 </div>
 
-<p align="center">
-    <a href="https://packagist.org/packages/refactor-circus/almanac"><img src="https://img.shields.io/packagist/v/refactor-circus/almanac.svg?style=flat-square" alt="Packagist"></a>
-    <a href="https://packagist.org/packages/refactor-circus/almanac"><img src="https://img.shields.io/packagist/php-v/refactor-circus/almanac.svg?style=flat-square" alt="PHP from Packagist"></a>
-    <a href="https://packagist.org/packages/refactor-circus/almanac"><img src="https://badge.laravel.cloud/badge/refactor-circus/almanac?style=flat" alt="Laravel versions"></a>
-    <a href="https://github.com/refactor-circus/almanac/actions"><img alt="GitHub Workflow Status (main)" src="https://img.shields.io/github/actions/workflow/status/refactor-circus/almanac/tests.yml?branch=main&label=Tests&style=flat-square"></a>
-    <a href="https://packagist.org/packages/refactor-circus/almanac"><img src="https://img.shields.io/packagist/dt/refactor-circus/almanac.svg?style=flat-square" alt="Total Downloads"></a>
-</p>
+A document library with hybrid search and retrieval-augmented generation (RAG) for the Refactor Circus suite. A Laravel app registers documents (PDFs, Markdown, Office files Tarmac can parse); Almanac parses them through [Tarmac](https://github.com/Refactor-Circus/Tarmac), cuts them into structure-aware chunks, embeds and indexes them in Elasticsearch, and answers three kinds of caller:
 
-Document library with hybrid search and RAG retrieval on Elasticsearch: structure-aware chunks, grounded citations, access-scoped retrieval and IR evaluation
+- **People** browsing and searching a library: ranked documents with facets, highlights and page links.
+- **LLM agents** gathering evidence: grounded passages with stable ids and citations down to the page and the parsed block, under a token budget.
+- **Operators** running the index: generations, a gated alias swap and an offline evaluation harness with standard IR metrics.
+
+Retrieval is hybrid: lexical (BM25) and semantic retrieval fused with reciprocal rank fusion through the Elasticsearch retrievers API, with optional cross-encoder reranking. Access control is a pre-filter on every retrieval path. Ingest runs as [Impex](https://github.com/Refactor-Circus/Impex) flows, writes are recorded by [Keen](https://github.com/Refactor-Circus/Keen), and everything is served as a JSON API and as MCP tools.
+
+<!-- almanac:sections -->
 
 ## Installation
 
-You can install the package via Composer:
-
 ```bash
 composer require refactor-circus/almanac
-```
-
-You may publish all of the package's resources at once:
-
-```bash
-php artisan vendor:publish --tag="almanac"
-```
-
-Or, you may publish each resource individually:
-
-### Publishing the Configuration File
-
-```bash
-php artisan vendor:publish --tag="almanac-config"
-```
-
-### Publishing and Running the Migrations
-
-```bash
-php artisan vendor:publish --tag="almanac-migrations"
+php artisan vendor:publish --tag=almanac-config
+php artisan vendor:publish --tag=keen-migrations
+php artisan vendor:publish --tag=impex-migrations
+php artisan vendor:publish --tag=cortex-migrations
+php artisan vendor:publish --tag=tarmac-migrations
+php artisan vendor:publish --tag=almanac-migrations
 php artisan migrate
 ```
 
-## Usage
+No package loads its migrations itself: publish each into your app and `migrate` runs them with your own. Skip a tag your app has already published. Almanac requires Keystone, Keen, Impex, Tarmac and Stretch. The API signs in with Passport by default (`almanac.routes.middleware` is `['api', 'auth:api']`). Impex's sweep (`impex:tick`, every minute) must be on the schedule: an index run that waits for a parse sleeps, and the sweep wakes it.
 
-<!-- Add a basic usage example here. -->
+### Cluster requirements
 
-## Changelog
+Elasticsearch **9.1 or later**, with these features (each is checked by `php artisan almanac:doctor`):
 
-Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed recently.
+- the `rrf` retriever with `filter`, and `collapse` with `inner_hits` under a retriever;
+- `semantic_text` with `chunking_settings: {strategy: none}` (Almanac already chunked, so what is embedded is exactly what is cited);
+- weighted `rrf` (`search.rrf.weights`) needs 9.2;
+- an inference endpoint for embeddings, named in config. There is no default: an unnamed `semantic_text` field resolves to a cluster default that changes between versions, so Almanac refuses to build an index without one;
+- for reranking, a `rerank` inference endpoint (a cross-encoder) and the `text_similarity_reranker` retriever;
+- for synonyms, the synonyms API.
 
-## Contributing
+```dotenv
+STRETCH_HOST=https://my-deployment.es.example.com:443
+ALMANAC_INFERENCE_ID=my-elser-endpoint
+ALMANAC_DEFAULT_COLLECTION=manuals
+```
 
-Thank you for considering contributing to Almanac! Please review our [contributing guide](.github/CONTRIBUTING.md) to get started.
+`almanac:doctor` reads the cluster version, asks every configured inference endpoint to answer one request, and checks that the alias, the generations and their mapping hashes agree with the database. It writes nothing and exits non-zero when a check fails.
 
-## Security Vulnerabilities
+### Tarmac and long documents
 
-Please review [our security policy](.github/SECURITY.md) on how to report security vulnerabilities.
+Each document is parsed by Tarmac, so each parse costs what the parser charges per page (`landing-ai` bills by page; `vision` by model tokens). An index run waits for its parse up to `almanac.ingest.parse_wait` (24 hours). Tarmac polls an asynchronous parser every `tarmac.limits.poll_seconds` (10) up to `tarmac.limits.poll_attempts` (90) times, about 15 minutes. **Raise `tarmac.limits.poll_attempts` for libraries with long documents**: a 300-page manual on LandingAI's asynchronous API can take longer than 15 minutes, and Tarmac fails the parse when it runs out of attempts.
 
-## Credits
+## Collections, owners and access
 
-- [Jay Fletcher](https://github.com/refactor-circus)
-- [All Contributors](../../contributors)
+Collections are defined in `config/almanac.php`, never in the database: nothing in the API can add one. Every collection lives in one index family behind the alias `almanac.index.alias`, filtered by its key.
+
+```php
+'owners' => [
+    'manufacturer' => ['resolver' => 'config', 'field' => 'manufacturer', 'mode' => 'filter', 'label' => 'Manufacturer'],
+    'product_line' => ['resolver' => 'model', 'model' => App\Models\ProductLine::class, 'key_column' => 'code', 'mode' => 'boost'],
+],
+'taxonomies' => [
+    'type' => ['field' => 'type', 'mode' => 'filter', 'label' => 'Type'],
+],
+'collections' => [
+    'manuals' => [
+        'kind' => 'documents',
+        'label' => 'Manuals',
+        'languages' => ['en'],
+        'owner_types' => ['manufacturer', 'product_line'],
+        'taxonomies' => ['type'],
+        'publishable_types' => ['manual', 'datasheet'],
+        'visibility_default' => 'public',
+        'allow_visibilities' => ['public', 'internal', 'restricted'],
+        'fetch' => ['allowed_hosts' => ['docs.example.com']],
+    ],
+],
+```
+
+- **Owners** are typed references to your records (a manufacturer, a product line), stored as `(type, key, label)` and never as morphs. A resolver turns a key into a label: `config` (the key is the label), `model` (an Eloquent model, a key column and a label attribute) or your own class implementing `Document\Contracts\OwnerResolver`, which may also return ancestor owners. A `filter` owner type restricts results; a `boost` owner type only adds score, for owner data that may be incomplete.
+- **Taxonomies** are free terms (a document type, a topic). Adding or removing an owner type or a taxonomy changes the index mapping, so it needs a new generation.
+- **Publication** is decided by `Library\Contracts\PublicationRule`. The default publishes a document that is `published`, in effect (`effective_at`), not expired (`expires_at`), of an allowed `type` and MIME type. Bind your own rule to change it.
+
+### Visibility and principals
+
+Every document has a visibility:
+
+| Visibility | Who reads it |
+| --- | --- |
+| `public` | Everyone allowed to search, and guests when `search.guests` is on. |
+| `internal` | Holders of `almanac.documents.view-internal`. |
+| `restricted` | Callers holding one of the document's `principals`. |
+
+Principals are opaque access tokens. The default `PrincipalResolver` gives a user `user:{morph}:{key}` and, when the user model has `getRoleNames()`, `role:{name}` for each role. Bind your own resolver to add teams or tenants. The access scope (`Search\Contracts\AccessScope`, `almanac.access.scope`) turns the caller into a filter that goes **inside** every retriever, so it pre-filters both the lexical and the semantic candidates: facets, listings, reads, collection tools and eval runs are all scoped by the same filter. Nothing that restricts access is a `post_filter`.
+
+**Guests.** `search.guests` (off by default) lets unauthenticated callers use the search, retrieve and read routes and tools with the `public` scope. Everything `public` in the index is then world-readable, anonymous agents included. The default route middleware still requires `auth:api`; with guests on, the search, retrieve and read routes are registered without it. Guest MCP access needs a route your app registers without authentication.
+
+## Registering and ingesting
+
+<!-- almanac:ingest -->
+
+## Searching and retrieving
+
+<!-- almanac:search -->
+
+## HTTP API
+
+<!-- almanac:http -->
+
+## MCP
+
+<!-- almanac:mcp -->
+
+## Index lifecycle
+
+An index generation is one concrete index (`{alias}-{YmdHi}`) behind the alias. Writes go to the live generation and to every `building` one, so a new generation fills while the old one serves.
+
+```bash
+php artisan almanac:index:create --point     # first install: create and point at once
+php artisan almanac:ingest --initial         # (through Impex) fill it
+```
+
+To change the mapping, an analyzer, the inference endpoint, the owner types, the taxonomies or the chunker:
+
+```bash
+php artisan almanac:index:create --note="e5 embeddings"           # a building generation
+php artisan almanac:index:backfill almanac-202612181400           # fill it from stored chunks, no re-parse
+php artisan almanac:eval hardware --index=almanac-202612181400    # evaluate it
+php artisan almanac:eval hardware --index=almanac                 # and the live one, if it has no run yet
+php artisan almanac:index:compare almanac almanac-202612181400    # sample documents in both
+php artisan almanac:index:point almanac-202612181400              # swap the alias, behind the eval gate
+php artisan almanac:index:retire almanac-202612171000 --delete    # later
+```
+
+- **Pipeline drift.** Each generation records the hash of its mapping, analyzers, inference endpoints and chunker settings. The writer refuses to write to a generation whose hash differs from config ("Create a new generation, backfill it, evaluate it and point the alias"), so a pipeline change always means a new generation.
+- **The eval gate.** With `lifecycle.require_eval` on (the default), `almanac:index:point` refuses unless the target has a run of every eval set whose primary metric is at least the live generation's latest run minus `lifecycle.tolerance`, and at most `lifecycle.max_regressed_queries` queries fell. With nothing live, `--baseline={run}` names a run to beat (an imported external run, for example); with neither, the first point is allowed and logged. `--force` overrides, with a logged warning and a Keen record.
+- **Aliases only.** If `almanac.index.alias` names an existing concrete index, pointing is refused: choose a new alias name, create a generation under it, and point readers at the new alias.
+- **Compare.** `almanac:index:compare {from} {to}` samples documents (`--sample`, `--seed`) and reports each as `match`, `content-differs`, `chunk-count-differs`, `missing`, `missing-unpublished` or `extra`. It accepts any index or alias and `--key-field=slug`, so a foreign index can be compared; `--coverage-only` reports only missing and extra documents, for indexes whose unit differs.
+- **Synonyms.** A collection's `synonyms` names a synonym set applied at search time through an updateable `synonym_graph` filter. `php artisan almanac:synonyms:put {set} {file}` loads one rule per line; edits apply without a reindex.
+
+## Evaluation
+
+An eval set is a list of queries with graded judgments (0 not relevant to 3 perfect), at document level (targets are slugs) or chunk level (targets are chunk keys).
+
+```bash
+php artisan almanac:eval:import hardware queries.jsonl
+php artisan almanac:eval:import hardware topics.tsv --format=trec --qrels=qrels.txt
+php artisan almanac:eval hardware --index=almanac --mode=lexical
+php artisan almanac:eval hardware --compare={run uuid}
+php artisan almanac:eval:runs hardware
+php artisan almanac:eval:export-run {run uuid} > run.txt     # check with trec_eval or ir_measures
+php artisan almanac:eval:import-run hardware bm25.run --label=bm25
+```
+
+- **Formats.** JSONL is one query per line: `{"id": "q1", "query": "...", "kind": "how-to", "filters": {...}, "boosts": {...}, "judgments": {"install-guide": 3}}`. TREC is a topics TSV (`id<TAB>query`) and a qrels file (`query_id 0 target grade`). Re-importing replaces the queries and imported judgments and keeps human ones.
+- **Metrics.** Graded nDCG@k (gain `2^grade - 1`, discount `log2(rank + 1)`, the ideal ranking from every judgment of the query), Recall@k (relevant is grade at least `eval.relevant_grade`), MRR@k, Hit@k, Judged@k (the share of the top k that has a judgment: a low value means the set needs judging before its numbers are trusted) and latency p50/p95, overall and per `kind`. nDCG, MRR and Hit default to k = 10; Recall to the rank window, because it measures what a reranker can reach. A set's `primary_metric` (default `ndcg@10`) decides the gate.
+- **Comparing runs.** `--compare` prints per-query deltas, the counts of improved and regressed queries and a paired randomisation test p-value (10,000 permutations, seeded). The p-value is reported, never gated on. Sets under 30 queries get a warning that the comparison has little power.
+- **Judging.** `PUT evals/{set}/judgments` records human grades; a human grade replaces an imported one. `source: model` judgments are left out of the metrics unless `eval.gate_on_model_judgments` is on.
+- Runs replay as a guest with access scoping on, so a restricted document is never judged as leaked. `--unscoped` (needs `almanac.evals.run` and `view-internal`) runs without it.
+
+## Deletion, retention and erasure
+
+- **Withdraw** (`POST documents/{document}/withdraw`) and **delete** (soft) remove the document's chunks from every write target at once; the next ingest reconciles anything missed.
+- **Prune** (`almanac:prune`, scheduled) deletes trashed documents after `retention.trashed_days` (30) with their versions and chunks, and versions superseded longer than `retention.superseded_days` (30).
+- **Purge** (`DELETE documents/{document}/purge`, `almanac.documents.purge`) erases at once: the index entries in every generation, live, building and retired; the chunks, versions, owners and terms; the row; and the Tarmac document and its parses when asked. Eval judgments keep only the slug. Keen records the purge with ids, never content.
+- **Personal data.** A collection with `redact: true` passes every chunk through the bound `Ingest\Contracts\Redactor` before it is stored or indexed; boot fails while only the null redactor is bound. Query text is never written to application logs. The search, retrieve and read events carry the query only while `search.events.include_query` is on (the default): queries can hold personal data, and they go wherever your listeners (Spotlight, for one) send them.
+
+## Integrations
+
+- **Keen** records register, update, withdraw, delete, purge, ingest, page imports, generation create, point (forced points marked) and retire, eval imports, runs and judgments, through their action events. Searches, retrievals and reads are not recorded. Almanac's history is readable with `almanac.audit.view`, and one record's history with that record's `view` policy. `ALMANAC_AUDIT_ENABLED=false` records nothing.
+- **Cortex** reads the `cortex` section from Keystone's package registry and offers Almanac's MCP tools to its agents as `almanac__{tool}`.
+- **Spotlight** (no dependency) can track the read events by name in your Spotlight config: `DocumentsSearchedActionEvent`, `PassagesRetrievedActionEvent` and `DocumentReadActionEvent`. They carry a `search_id`, so zero-result rate, reformulation rate and read-through (a retrieval followed by a read of one of its results) can be computed from them. Spotlight never tracks guests.
+
+### Dromedary
+
+```php
+'sources' => [
+    'library' => Almanac::dromedarySource('Library'),
+],
+```
+
+`Almanac::dromedarySource()` returns a Dromedary source for the alias: one row per chunk, with the embeddings, principals and block boxes hidden, and notes that point meaning-based questions at `retrieve-passages-tool`. **Dromedary reads the index without Almanac's access scope.** The helper therefore refuses unless every collection is public-only. If your collections hold internal or restricted documents, give the read connection an API key whose role descriptor only reads `visibility: public` documents, then pass `assumeRestrictedKey: true`.
+
+## Permissions
+
+| Ability | Lets you | Built-in roles |
+| --- | --- | --- |
+| `almanac.documents.search` | Search, retrieve and read public documents. | admin, member |
+| `almanac.documents.view-internal` | Also read internal documents. | admin |
+| `almanac.documents.manage` | Register, change, ingest, withdraw and delete documents. | admin |
+| `almanac.documents.purge` | Erase documents. | admin |
+| `almanac.indexes.manage` | Create, backfill, compare, point and retire generations. | admin |
+| `almanac.evals.run` | Import eval sets, run and compare evals. | admin |
+| `almanac.evals.judge` | Record judgments. | admin |
+| `almanac.audit.view` | Read Almanac's whole history. | admin |
+
+Restricted documents are read by principal, whatever the caller's abilities.
+
+## Testing your app
+
+```php
+use RefactorCircus\Almanac\Facades\Almanac;
+use RefactorCircus\Almanac\Testing\FakeSearchClient;
+
+$search = Almanac::fakeSearchClient();
+$search->respondWith(FakeSearchClient::response([
+    ['_id' => 'doc:abc', '_score' => 1.0, '_source' => ['document' => $uuid, 'slug' => 'install-guide']],
+]));
+
+Almanac::fakeParser(['# Install guide', 'Mount the closer on the push side.']);
+```
+
+The fake search client keeps indices, aliases and bulk-written documents in memory, records every request, and answers searches from scripted responses. `Almanac::fakeParser()` delegates to `Tarmac::fakeParser()`. Nothing calls a cluster or a model.
+
+## Not built yet
+
+- **Grounded answers** (`POST answer`, `answer-question-tool`): an answer through a Cortex agent that must cite the retrieved passages, with checks that every cited passage exists and quoted spans appear verbatim.
+- **Model-written chunk context** (contextual retrieval), per collection, with its cost shown.
+- **Multimodal chunks** (figures and scanned pages) on Elasticsearch's `semantic` field type, once it leaves preview.
+- **Model-assisted judging** for pooling, marked `source: model`.
+- **Learning to rank** from online signals.
+- An **Atrium** module and the generated TypeScript client (`openapi.json` ships).
+
+## What is not verified
+
+The suite runs against an in-memory fake of Elasticsearch and Tarmac's fake parser: nothing here has been run against a real cluster. These are written against Elastic's documentation and need checking on a real 9.x cluster, with `ALMANAC_TEST_CLUSTER` set to run the opt-in `cluster` test group:
+
+- the `rrf` retriever with `filter`, and `collapse` with `inner_hits` under a retriever, as Almanac sends them;
+- `semantic_text` with `chunking_settings: {strategy: none}` filled by `copy_to` from `passage`;
+- that a partial `update` of metadata fields does not re-run inference on `passage_semantic` (incremental writes rely on it);
+- `text_similarity_reranker` with Almanac's settings, and the weighted `rrf` and `linear` retriever bodies;
+- the synonyms API and the updateable `synonym_graph` search analyzer;
+- the doctor's checks themselves.
+
+## Testing
+
+```bash
+composer test
+```
+
+Runs static analysis, the format check, type coverage and the Pest suite.
 
 ## License
 
-Almanac is open-sourced software licensed under the [MIT license](LICENSE.md).
+MIT. See [LICENSE.md](LICENSE.md).

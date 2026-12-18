@@ -9,6 +9,7 @@ use RefactorCircus\Almanac\Domains\Eval\Console\Commands\ExportEvalRunCommand;
 use RefactorCircus\Almanac\Domains\Eval\Console\Commands\ImportEvalRunCommand;
 use RefactorCircus\Almanac\Domains\Eval\Console\Commands\ImportEvalSetCommand;
 use RefactorCircus\Almanac\Domains\Eval\Console\Commands\ListEvalRunsCommand;
+use RefactorCircus\Almanac\Domains\Eval\Console\Commands\RunEvalCommand;
 use RefactorCircus\Almanac\Domains\Eval\Services\EvalPointGate;
 use RefactorCircus\Almanac\Domains\Index\Contracts\PointGate;
 use RefactorCircus\Almanac\Domains\Index\Services\OpenPointGate;
@@ -36,6 +37,7 @@ final class EvalServiceProvider extends ServiceProvider
                 ImportEvalRunCommand::class,
                 ExportEvalRunCommand::class,
                 ListEvalRunsCommand::class,
+                RunEvalCommand::class,
             ]);
         }
     }

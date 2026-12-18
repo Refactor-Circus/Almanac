@@ -17,11 +17,22 @@ final readonly class AccessFilter
     /**
      * @param  list<DocumentVisibility>  $visibilities  Public and internal; restricted is decided by principals.
      * @param  list<string>  $principals
+     * @param  bool  $unscoped  Reads everything: eval runs with `--unscoped` only (AC 71).
      */
     public function __construct(
         public array $visibilities,
         public array $principals = [],
+        public bool $unscoped = false,
     ) {}
+
+    /**
+     * Reads every document whatever its visibility: for an operator's
+     * unscoped eval run, never for a caller's request.
+     */
+    public static function everything(): self
+    {
+        return new self(DocumentVisibility::cases(), [], true);
+    }
 
     /**
      * Reads nothing: a guest while guests are off.
@@ -38,11 +49,15 @@ final readonly class AccessFilter
 
     public function readsNothing(): bool
     {
-        return $this->visibilities === [] && $this->principals === [];
+        return ! $this->unscoped && $this->visibilities === [] && $this->principals === [];
     }
 
     public function allows(DocumentModel $document): bool
     {
+        if ($this->unscoped) {
+            return true;
+        }
+
         if ($document->visibility === DocumentVisibility::Restricted) {
             return array_intersect($document->principals, $this->principals) !== [];
         }
@@ -58,6 +73,10 @@ final readonly class AccessFilter
      */
     public function clause(): array
     {
+        if ($this->unscoped) {
+            return ['match_all' => (object) []];
+        }
+
         $should = [];
         $visibilities = array_map(fn (DocumentVisibility $visibility): string => $visibility->value, array_filter(
             $this->visibilities,
