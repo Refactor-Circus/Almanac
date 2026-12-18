@@ -5,9 +5,15 @@
     "keywords": [
         "laravel",
         "refactor-circus",
-        "almanac"
+        "almanac",
+        "search",
+        "rag",
+        "retrieval",
+        "hybrid-search",
+        "elasticsearch",
+        "document-library"
     ],
-    "homepage": "https://github.com/refactor-circus/almanac",
+    "homepage": "https://github.com/Refactor-Circus/Almanac",
     "license": "MIT",
     "authors": [
         {
@@ -18,21 +24,31 @@
     ],
     "require": {
         "php": "^8.5",
-        "illuminate/support": "^12.0||^13.0"
+        "laravel/framework": "^13.46",
+        "laravel/mcp": "^1.3",
+        "refactor-circus/impex": "^3.0",
+        "refactor-circus/keen": "^3.1",
+        "refactor-circus/keystone": "^3.0",
+        "refactor-circus/stretch": "^1.1",
+        "refactor-circus/tarmac": "^0.3"
     },
     "require-dev": {
-        "larastan/larastan": "^3.9",
-        "laravel/pint": "^1.29",
-        "laravel/pao": "^1.0",
-        "orchestra/testbench": "^10.0||^11.0",
-        "pestphp/pest": "^4.6||^5.0",
-        "pestphp/pest-plugin-laravel": "^4.1||^5.0",
-        "pestphp/pest-plugin-type-coverage": "^4.0.5||^5.1.1",
-        "phpstan/extension-installer": "^1.4"
+        "dedoc/scramble": "^0.13.55",
+        "larastan/larastan": "^3.13",
+        "laravel/pao": "^1.1.5",
+        "laravel/pint": "^1.32.1, !=1.32.2",
+        "orchestra/testbench": "^11.3",
+        "pestphp/pest": "^5.3.4",
+        "pestphp/pest-plugin-laravel": "^5.0.1",
+        "pestphp/pest-plugin-type-coverage": "^5.0.3",
+        "phpstan/extension-installer": "^1.4.3",
+        "refactor-circus/ringside": "dev-main",
+        "refactor-circus/standards": "dev-main"
     },
     "autoload": {
         "psr-4": {
-            "RefactorCircus\\Almanac\\": "src/"
+            "RefactorCircus\\Almanac\\": "src/",
+            "RefactorCircus\\Almanac\\Database\\Factories\\": "database/factories/"
         }
     },
     "autoload-dev": {
@@ -82,6 +98,19 @@
         ],
         "clear": [
             "@php vendor/bin/testbench package:purge-skeleton --ansi"
+        ],
+        "client:generate": [
+            "@php vendor/bin/testbench scramble:export --path=openapi.json"
+        ],
+        "local:install": [
+            "@php bin/composer-local.php",
+            "@putenv COMPOSER=composer.local.json",
+            "@composer install"
+        ],
+        "local:update": [
+            "@php bin/composer-local.php",
+            "@putenv COMPOSER=composer.local.json",
+            "@composer update"
         ]
     },
     "extra": {
@@ -92,15 +121,62 @@
             "aliases": {
                 "Almanac": "RefactorCircus\\Almanac\\Facades\\Almanac"
             }
+        },
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
         }
     },
     "config": {
         "sort-packages": true,
         "allow-plugins": {
             "pestphp/pest-plugin": true,
-            "phpstan/extension-installer": true
+            "phpstan/extension-installer": true,
+            "refactor-circus/ringside": true
+        },
+        "policy": {
+            "advisories": {
+                "ignore-id": {
+                    "PKSA-88pq-9bwm-q4nh": "Range >=1.0.0|>=0.8.0 is malformed: fixed in laravel/mcp 1.1.0 and 0.9.7",
+                    "PKSA-4hy6-m98j-dz9f": "Range >=12.45.0|<13.27.0 is malformed: fixed in 13.27.0",
+                    "PKSA-8qx3-n5y5-vvnd": "Range <11.44.1|>=12|<12.1.1 is malformed: fixed in 12.1.1"
+                }
+            }
         }
     },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/Refactor-Circus/Keystone.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Refactor-Circus/Keen.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Refactor-Circus/Impex.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Refactor-Circus/Cortex.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Refactor-Circus/Tarmac.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Refactor-Circus/Stretch.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Refactor-Circus/Ringside.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/Refactor-Circus/Standards.git"
+        }
+    ],
     "minimum-stability": "stable",
     "prefer-stable": true
 }

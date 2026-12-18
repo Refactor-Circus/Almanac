@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace RefactorCircus\Almanac;
 
 use Illuminate\Support\ServiceProvider;
-use RefactorCircus\Almanac\Console\Commands\AlmanacCommand;
 
 class AlmanacServiceProvider extends ServiceProvider
 {
@@ -35,9 +34,5 @@ class AlmanacServiceProvider extends ServiceProvider
         $this->publishesMigrations([
             __DIR__.'/../database/migrations' => database_path('migrations'),
         ], ['almanac', 'almanac-migrations']);
-
-        $this->commands([
-            AlmanacCommand::class,
-        ]);
     }
 }
