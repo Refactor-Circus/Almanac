@@ -13,6 +13,8 @@ use Laravel\Mcp\Server\McpServiceProvider;
 use Laravel\Passport\PassportServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 use RefactorCircus\Almanac\AlmanacServiceProvider;
+use RefactorCircus\Almanac\Facades\Almanac;
+use RefactorCircus\Almanac\Testing\FakeSearchClient;
 use RefactorCircus\Cortex\CortexServiceProvider;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Impex\ImpexServiceProvider;
@@ -30,6 +32,11 @@ abstract class TestCase extends Orchestra
      * @var array{private: string, public: string}|null
      */
     private static ?array $passportKeys = null;
+
+    /**
+     * The in-memory SearchClient every test gets: nothing reaches a cluster.
+     */
+    public FakeSearchClient $search;
 
     /**
      * Almanac with what it stands on: Passport (whose `auth:api` guards its
@@ -60,6 +67,8 @@ abstract class TestCase extends Orchestra
 
         Storage::fake('documents');
         Storage::fake('library');
+
+        $this->search = Almanac::fakeSearchClient();
     }
 
     /**
@@ -115,6 +124,59 @@ abstract class TestCase extends Orchestra
         $app['config']->set('auth.guards.api', ['driver' => 'passport', 'provider' => 'users']);
         $app['config']->set('passport.private_key', $keys['private']);
         $app['config']->set('passport.public_key', $keys['public']);
+
+        foreach (self::library() as $key => $value) {
+            $app['config']->set($key, $value);
+        }
+    }
+
+    /**
+     * The library every test runs against: a `manuals` collection with
+     * owners and terms, an internal `policies` collection, and a public-only
+     * directory collection of notes.
+     *
+     * @return array<string, mixed>
+     */
+    public static function library(): array
+    {
+        return [
+            'almanac.index.inference.semantic.id' => 'almanac-elser',
+            'almanac.owners' => [
+                'manufacturer' => ['resolver' => 'config', 'field' => 'manufacturer', 'parameter' => 'manufacturer', 'mode' => 'filter', 'label' => 'Manufacturer'],
+                'product_line' => ['resolver' => 'config', 'field' => 'product_line', 'parameter' => 'product_line', 'mode' => 'boost', 'label' => 'Product line'],
+            ],
+            'almanac.taxonomies' => [
+                'type' => ['field' => 'type', 'parameter' => 'type', 'mode' => 'filter', 'label' => 'Type'],
+                'topic' => ['field' => 'topic', 'parameter' => 'topic', 'mode' => 'filter', 'label' => 'Topic'],
+            ],
+            'almanac.collections' => [
+                'manuals' => [
+                    'kind' => 'documents',
+                    'label' => 'Manuals',
+                    'languages' => ['en'],
+                    'owner_types' => ['manufacturer', 'product_line'],
+                    'taxonomies' => ['type', 'topic'],
+                    'visibility_default' => 'public',
+                    'allow_visibilities' => ['public', 'internal', 'restricted'],
+                    'fetch' => ['allowed_hosts' => ['docs.example.com']],
+                ],
+                'policies' => [
+                    'kind' => 'documents',
+                    'label' => 'Policies',
+                    'taxonomies' => ['topic'],
+                    'visibility_default' => 'internal',
+                    'allow_visibilities' => ['internal', 'restricted'],
+                ],
+                'notes' => [
+                    'kind' => 'directory',
+                    'label' => 'Notes',
+                    'disk' => 'library',
+                    'prefix' => 'notes',
+                    'visibility_default' => 'public',
+                    'allow_visibilities' => ['public'],
+                ],
+            ],
+        ];
     }
 
     protected function defineDatabaseMigrations(): void

@@ -1,6 +1,18 @@
 <?php
 
 declare(strict_types=1);
+use RefactorCircus\Almanac\Domains\Document\Models\DocumentChunkModel;
+use RefactorCircus\Almanac\Domains\Document\Models\DocumentModel;
+use RefactorCircus\Almanac\Domains\Document\Models\DocumentOwnerModel;
+use RefactorCircus\Almanac\Domains\Document\Models\DocumentTermModel;
+use RefactorCircus\Almanac\Domains\Document\Models\DocumentVersionModel;
+use RefactorCircus\Almanac\Domains\Document\Policies\DocumentChunkPolicy;
+use RefactorCircus\Almanac\Domains\Document\Policies\DocumentOwnerPolicy;
+use RefactorCircus\Almanac\Domains\Document\Policies\DocumentPolicy;
+use RefactorCircus\Almanac\Domains\Document\Policies\DocumentTermPolicy;
+use RefactorCircus\Almanac\Domains\Document\Policies\DocumentVersionPolicy;
+use RefactorCircus\Almanac\Domains\Index\Models\IndexGenerationModel;
+use RefactorCircus\Almanac\Domains\Index\Policies\IndexGenerationPolicy;
 use RefactorCircus\Almanac\Domains\Search\Preprocessors\ExtractQuotedPhrases;
 use RefactorCircus\Almanac\Domains\Search\Preprocessors\TrimAndNormalize;
 
@@ -586,7 +598,14 @@ return [
         'view_audit' => 'almanac.audit.view',
     ],
 
-    'policies' => [],
+    'policies' => [
+        DocumentModel::class => DocumentPolicy::class,
+        DocumentOwnerModel::class => DocumentOwnerPolicy::class,
+        DocumentTermModel::class => DocumentTermPolicy::class,
+        DocumentVersionModel::class => DocumentVersionPolicy::class,
+        DocumentChunkModel::class => DocumentChunkPolicy::class,
+        IndexGenerationModel::class => IndexGenerationPolicy::class,
+    ],
 
     /*
     |--------------------------------------------------------------------------

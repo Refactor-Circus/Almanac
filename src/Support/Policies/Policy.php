@@ -29,8 +29,12 @@ abstract class Policy extends KeystonePolicy
      * Whether the user may do something to the record a child belongs to:
      * a version's document, a chunk's version.
      */
-    protected function allowsOnParent(Model $user, string $ability, Model $parent): bool
+    protected function allowsOnParent(?Model $user, string $ability, Model $parent): bool
     {
+        if ($user === null) {
+            return $this->allowsOn(null, $ability, $parent);
+        }
+
         return $user instanceof Authenticatable && $this->allowsOn($user, $ability, $parent);
     }
 }

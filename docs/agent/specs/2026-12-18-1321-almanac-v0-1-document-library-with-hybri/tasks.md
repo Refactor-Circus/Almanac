@@ -5,18 +5,18 @@ depends on: none
 files: config/almanac.php, src/Almanac.php, src/AlmanacServiceProvider.php, src/Facades/Almanac.php, src/Domains/DomainServiceProvider.php, src/Support/**, src/Exceptions/**, src/Http/Requests/Request.php, src/Mcp/**, testbench.yaml, tests/TestCase.php, tests/Pest.php, tests/ArchTest.php, tests/Feature/PackageTest.php, tests/Feature/ConfigTest.php, tests/Fixtures/**
 criteria: 1, 3, 4, 77, 78, 80, 82, 99
 
-- [ ] 1.1 Write PackageTest, ConfigTest, PermissionsTest and the ArchTest rules
-- [ ] 1.2 Config with every section and banner, Tables, AlmanacAbilities, exception base, provider on Keystone's PackageServiceProvider, DomainServiceProvider, entry point and facade skeleton, TestCase
-- [ ] 1.3 Run composer test:unit; all green
+- [x] 1.1 Write PackageTest, ConfigTest, PermissionsTest and the ArchTest rules
+- [x] 1.2 Config with every section and banner, Tables, AlmanacAbilities, exception base, provider on Keystone's PackageServiceProvider, DomainServiceProvider, entry point and facade skeleton, TestCase
+- [x] 1.3 Run composer test:unit; all green
 
 ## Group 2: Library and Document domain
 depends on: 1
 files: database/migrations/2026_01_01_000001_*, database/factories/**, src/Domains/Library/**, src/Domains/Document/**, tests/Feature/Document/**, tests/Feature/Library/**
 criteria: 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 83
 
-- [ ] 2.1 Write action, model, scope, factory, resolver and publication tests
-- [ ] 2.2 Migration, models, enums, lifecycle events, policies, resources, factories; Register/Update/Withdraw/Delete actions; ImportDocumentPagesAction; owner resolvers; collections and PublicationRule
-- [ ] 2.3 Run composer test:unit; all green
+- [x] 2.1 Write action, model, scope, factory, resolver and publication tests
+- [x] 2.2 Migration, models, enums, lifecycle events, policies, resources, factories; Register/Update/Withdraw/Delete actions; owner resolvers; collections and PublicationRule (ImportDocumentPagesAction moved to Group 4: it needs the Markdown chunker)
+- [x] 2.3 Run composer test:unit; all green
 
 ## Group 3: Index domain
 depends on: 2
