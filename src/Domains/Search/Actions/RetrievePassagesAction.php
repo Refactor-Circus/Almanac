@@ -81,7 +81,7 @@ final class RetrievePassagesAction extends Action
         $candidates = self::candidates($hits, $topK, $perDocument);
         $expansions = $this->expansions($index, $scope, $candidates, $input->expand);
         [$passages, $truncated] = self::assemble($candidates, $expansions, $budget, $request->highlight);
-        $sources = self::sources($passages);
+        $sources = RetrievePassagesResult::sourcesOf($passages);
 
         PassagesRetrievedActionEvent::dispatch(
             $searchId,
@@ -102,7 +102,7 @@ final class RetrievePassagesAction extends Action
             collection: $request->collection->key,
             passages: $passages,
             sources: $sources,
-            context: $input->format === RetrieveFormat::Context ? self::context($passages, $sources) : null,
+            context: $input->format === RetrieveFormat::Context ? RetrievePassagesResult::contextOf($passages, $sources) : null,
             truncated: $truncated,
             mode: $request->mode->value,
             reranked: $request->rerank,
@@ -264,47 +264,6 @@ final class RetrievePassagesAction extends Action
         }
 
         return [$passages, false];
-    }
-
-    /**
-     * Each cited document once, in order of first citation.
-     *
-     * @param  list<Passage>  $passages
-     * @return list<array{document: string, title: string, url: string|null}>
-     */
-    private static function sources(array $passages): array
-    {
-        $sources = [];
-
-        foreach ($passages as $passage) {
-            $sources[$passage->documentId] ??= ['document' => $passage->document, 'title' => $passage->title, 'url' => $passage->fileUrl];
-        }
-
-        return array_values($sources);
-    }
-
-    /**
-     * One string for a prompt: each passage under its `[n]` marker and
-     * citation, then the numbered sources.
-     *
-     * @param  list<Passage>  $passages
-     * @param  list<array{document: string, title: string, url: string|null}>  $sources
-     */
-    private static function context(array $passages, array $sources): string
-    {
-        $blocks = [];
-
-        foreach ($passages as $index => $passage) {
-            $blocks[] = '['.($index + 1).'] '.$passage->citation()['label']."\n".$passage->text;
-        }
-
-        $list = [];
-
-        foreach ($sources as $index => $source) {
-            $list[] = ($index + 1).'. '.$source['title'].($source['url'] === null ? '' : ' <'.$source['url'].'>');
-        }
-
-        return implode("\n\n", $blocks)."\n\nSources:\n".implode("\n", $list);
     }
 
     /**

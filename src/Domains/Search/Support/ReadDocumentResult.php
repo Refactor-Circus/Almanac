@@ -24,6 +24,27 @@ final readonly class ReadDocumentResult
     ) {}
 
     /**
+     * The same read without its last `$count` passages, as when they do not
+     * fit an output limit.
+     */
+    public function withoutLast(int $count): self
+    {
+        if ($count <= 0) {
+            return $this;
+        }
+
+        return new self(
+            searchId: $this->searchId,
+            document: $this->document,
+            title: $this->title,
+            collection: $this->collection,
+            fileUrl: $this->fileUrl,
+            passages: array_slice($this->passages, 0, max(0, count($this->passages) - $count)),
+            includeBoxes: $this->includeBoxes,
+        );
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toArray(): array

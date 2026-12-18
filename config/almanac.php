@@ -560,6 +560,11 @@ return [
     | max_output_bytes: Tool results stay under this; passages are dropped
     |                   from the end beyond it, and the summary says so.
     |
+    | Guests: this route always authenticates. With search.guests on, a host
+    | that wants guests on MCP registers AlmanacServer on its own route
+    | without the authentication middleware: guests then search, retrieve
+    | and read public documents, and every other tool refuses them.
+    |
     */
 
     'mcp' => [

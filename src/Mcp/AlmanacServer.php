@@ -7,7 +7,24 @@ namespace RefactorCircus\Almanac\Mcp;
 use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Version;
+use Laravel\Mcp\Server\Resource as McpResource;
+use Laravel\Mcp\Server\ServerContext;
 use Laravel\Mcp\Server\Tool;
+use RefactorCircus\Almanac\Domains\Document\Mcp\Tools\DeleteDocumentTool;
+use RefactorCircus\Almanac\Domains\Document\Mcp\Tools\IngestDocumentTool;
+use RefactorCircus\Almanac\Domains\Document\Mcp\Tools\ListDocumentsTool;
+use RefactorCircus\Almanac\Domains\Document\Mcp\Tools\RegisterDocumentTool;
+use RefactorCircus\Almanac\Domains\Document\Mcp\Tools\ShowDocumentTool;
+use RefactorCircus\Almanac\Domains\Document\Mcp\Tools\WithdrawDocumentTool;
+use RefactorCircus\Almanac\Domains\Eval\Mcp\Tools\ListEvalRunsTool;
+use RefactorCircus\Almanac\Domains\Library\Mcp\Tools\ListCollectionsTool;
+use RefactorCircus\Almanac\Domains\Library\Mcp\Tools\ListFilterValuesTool;
+use RefactorCircus\Almanac\Domains\Search\Mcp\Resources\ChunkResource;
+use RefactorCircus\Almanac\Domains\Search\Mcp\Resources\PageResource;
+use RefactorCircus\Almanac\Domains\Search\Mcp\Tools\ReadDocumentTool;
+use RefactorCircus\Almanac\Domains\Search\Mcp\Tools\RetrievePassagesTool;
+use RefactorCircus\Almanac\Domains\Search\Mcp\Tools\SearchDocumentsTool;
+use RefactorCircus\Almanac\Domains\Search\Services\CollectionTools;
 use RefactorCircus\Keystone\Mcp\Server;
 
 #[Name('Almanac')]
@@ -23,10 +40,50 @@ final class AlmanacServer extends Server
     /**
      * @var array<int, class-string<Tool>>
      */
-    public const array TOOLS = [];
+    public const array TOOLS = [
+        RetrievePassagesTool::class,
+        SearchDocumentsTool::class,
+        ReadDocumentTool::class,
+        ListFilterValuesTool::class,
+        ListCollectionsTool::class,
+        ShowDocumentTool::class,
+        ListDocumentsTool::class,
+        ListEvalRunsTool::class,
+        RegisterDocumentTool::class,
+        IngestDocumentTool::class,
+        WithdrawDocumentTool::class,
+        DeleteDocumentTool::class,
+    ];
 
     /**
      * @var array<int, class-string<Tool>|Tool>
      */
     protected array $tools = self::TOOLS;
+
+    /**
+     * The page and chunk templates search and retrieve link to.
+     *
+     * @var array<int, class-string<McpResource>|McpResource>
+     */
+    protected array $resources = [
+        PageResource::class,
+        ChunkResource::class,
+    ];
+
+    /**
+     * The declared tools plus one per collection with a `tool` config
+     * (AC 64), read for this context only.
+     */
+    public function createContext(): ServerContext
+    {
+        $declared = $this->tools;
+
+        try {
+            $this->tools = [...$declared, ...app(CollectionTools::class)->all()];
+
+            return parent::createContext();
+        } finally {
+            $this->tools = $declared;
+        }
+    }
 }

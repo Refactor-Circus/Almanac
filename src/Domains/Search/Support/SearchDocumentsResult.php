@@ -33,6 +33,32 @@ final readonly class SearchDocumentsResult
     ) {}
 
     /**
+     * The same result without its last `$count` documents, as when they do
+     * not fit an output limit.
+     */
+    public function withoutLast(int $count): self
+    {
+        if ($count <= 0) {
+            return $this;
+        }
+
+        return new self(
+            searchId: $this->searchId,
+            collection: $this->collection,
+            results: array_slice($this->results, 0, max(0, count($this->results) - $count)),
+            facets: $this->facets,
+            truncatedFacets: $this->truncatedFacets,
+            mode: $this->mode,
+            reranked: $this->reranked,
+            rerankFailed: $this->rerankFailed,
+            includeBoxes: $this->includeBoxes,
+            page: $this->page,
+            size: $this->size,
+            interpreted: $this->interpreted,
+        );
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toArray(): array
