@@ -10,7 +10,22 @@ A document library with hybrid search and retrieval-augmented generation (RAG) f
 
 Retrieval is hybrid: lexical (BM25) and semantic retrieval fused with reciprocal rank fusion through the Elasticsearch retrievers API, with optional cross-encoder reranking. Access control is a pre-filter on every retrieval path. Ingest runs as [Impex](https://github.com/Refactor-Circus/Impex) flows, writes are recorded by [Keen](https://github.com/Refactor-Circus/Keen), and everything is served as a JSON API and as MCP tools.
 
-<!-- almanac:sections -->
+## Contents
+
+- [Installation](#installation)
+- [Collections, owners and access](#collections-owners-and-access)
+- [Registering and ingesting](#registering-and-ingesting)
+- [Searching and retrieving](#searching-and-retrieving)
+- [HTTP API](#http-api)
+- [MCP](#mcp)
+- [Index lifecycle](#index-lifecycle)
+- [Evaluation](#evaluation)
+- [Deletion, retention and erasure](#deletion-retention-and-erasure)
+- [Integrations](#integrations)
+- [Permissions](#permissions)
+- [Testing your app](#testing-your-app)
+- [Not built yet](#not-built-yet)
+- [What is not verified](#what-is-not-verified)
 
 ## Installation
 
@@ -97,19 +112,91 @@ Principals are opaque access tokens. The default `PrincipalResolver` gives a use
 
 ## Registering and ingesting
 
-<!-- almanac:ingest -->
+Registering records a document; ingesting parses, chunks and indexes it. A registered document is `published` unless you say otherwise, so it becomes searchable on its next ingest. Register it as `draft` to keep it out.
+
+```php
+use RefactorCircus\Almanac\Facades\Almanac;
+
+Almanac::register([
+    'collection' => 'manuals',
+    'slug' => 'door-closer-install',
+    'title' => 'Door closer installation',
+    'source_type' => 'disk',            // disk, url, tarmac or inline
+    'source_disk' => 's3',
+    'source_path' => 'manuals/closer.pdf',
+    'visibility' => 'public',           // public, internal or restricted
+    'owners' => [['type' => 'manufacturer', 'key' => 'acme']],
+    'terms' => ['type' => ['manual']],
+]);
+
+Almanac::ingest(documents: ['door-closer-install']);   // an Impex run, on the queue
+```
+
+Registering again with the same `external_id` (or slug) updates the document. Its version key is the file's `sha256` when Almanac can read the file, otherwise `source_updated_at`. Ingest re-parses and re-chunks only when that key changes, or with `--reparse` / `--rechunk`.
+
+Every ingest step is an Impex flow, so runs are tracked, retried and resumable:
+
+| Flow | What it does |
+| --- | --- |
+| `almanac:sync` | Pulls each configured `sources` entry into documents. |
+| `almanac:ingest` | Reconciles every document changed since the last run (`--initial` for all). It parses through Tarmac, chunks, and writes to every write target in one batch. |
+| `almanac:index-document` | One document's parse-and-write. It waits for Tarmac's settled signal (`ingest.parse_wait` seconds). |
+| `almanac:index-directories` | Directory collections: registers and indexes every Markdown file under `disk`/`prefix`, and removes documents whose file is gone. |
+| `almanac:sweep` | Withdraws expired documents and retries failed versions. |
+| `almanac:prune` | Force-deletes trashed documents and drops superseded versions past retention. |
+| `almanac:index:backfill` | Copies chunks into a `building` generation without re-embedding where the pipeline allows. |
+
+Turn `schedule.enabled` on to have sync, ingest, sweep and prune scheduled.
+
+Chunks follow the parsed structure: headings start sections, and Tarmac's Markdown `#` marks give the heading levels. Tables and figures stay whole. Text is packed to `chunking.target_tokens` and never passes `chunking.max_tokens`. Tarmac parses long PDFs in the background; raise its poll settings (see [Tarmac and long documents](#tarmac-and-long-documents)) before ingesting large manuals.
 
 ## Searching and retrieving
 
-<!-- almanac:search -->
+```php
+$results = Almanac::search(['query' => 'closer arm', 'collection' => 'manuals', 'filters' => ['manufacturer' => ['acme']]], $user);
+$evidence = Almanac::retrieve(['query' => 'How far apart are the mounting holes?', 'token_budget' => 2000], $user);
+$passage = Almanac::read(['chunk' => $evidence->passages[0]->id, 'before' => 1, 'after' => 1], $user);
+```
+
+- **Search** returns ranked documents, one per document, with their best passages, highlights, page links and facets. You can page it, filter it by owner, term and date, boost by owner, and pick the mode: `hybrid` (the default), `lexical` or `semantic`. Quoted phrases must match.
+- **Retrieve** returns passages for an agent: `top_k` of them, at most `max_per_document` from each document, under `token_budget`. Each passage carries a stable id and a citation down to the page and the parsed block. With `expand` it adds neighbouring chunks or the whole section. Results are deterministic, and no model is called.
+- **Read** returns a chunk with its neighbours, a whole page, or a section by heading path.
+
+A `null` actor is a guest. A document the caller may not read is never returned, counted in facets or reported as existing: access is a filter inside every Elasticsearch query, never a post-filter. The read events carry a `search_id` that ties a read back to the search that found it.
+
+Reranking (`search.rerank`) is off by default. When it is on and the reranker fails, the search runs once more without it.
 
 ## HTTP API
 
-<!-- almanac:http -->
+Routes live under `routes.prefix` (`api/almanac`), named `almanac.*`, behind `routes.middleware` (`api`, `auth:api`). Every route checks the caller's abilities (see [Permissions](#permissions)). A document the caller may not read answers 404, never 403.
+
+| Method and path | Does |
+| --- | --- |
+| `GET collections`, `GET collections/{collection}/filters` | Collections, and the filter values a caller can see. |
+| `GET documents`, `POST documents`, `GET/PATCH/DELETE documents/{document}` | List, register, show, update, delete. |
+| `POST documents/{document}/withdraw`, `POST documents/{document}/ingest`, `DELETE documents/{document}/purge` | Withdraw; ingest now (202, with its outcome); purge (erasure). |
+| `GET documents/{document}/versions`, `GET documents/{document}/chunks`, `GET documents/{document}/pages/{page}` | Versions, chunks, one page. |
+| `POST search`, `POST retrieve`, `GET chunks/{chunk}` | Search, retrieve, read. |
+| `GET/POST generations`, `POST generations/compare`, `POST generations/{generation}/point`, `POST generations/{generation}/retire` | The index lifecycle. |
+| `GET/POST evals`, `POST evals/{set}/runs`, `GET evals/{set}/runs`, `PUT evals/{set}/judgments` | Eval sets, runs and judgments. |
+| `GET history` | Almanac's Keen history. |
+
+With `search.guests` on, search, retrieve, `chunks/{chunk}`, document pages and the two collection routes are registered without `auth:api`. `openapi.json` describes every route (`composer client:generate` regenerates it).
 
 ## MCP
 
-<!-- almanac:mcp -->
+`AlmanacServer` is served at `mcp.web.route` (`mcp/almanac`, behind `auth:api`), and over stdio as `php artisan mcp:start almanac` while `APP_ENV` is `local`.
+
+| Tool | Kind |
+| --- | --- |
+| `retrieve-passages-tool`, `search-documents-tool`, `read-document-tool` | Read. Each returns a one-line summary, structured content and a `resource_link` per cited page. |
+| `list-filter-values-tool`, `list-collections-tool`, `show-document-tool`, `list-documents-tool`, `list-eval-runs-tool` | Read. |
+| `register-document-tool`, `ingest-document-tool` | Write, idempotent. |
+| `withdraw-document-tool`, `delete-document-tool` | Write, destructive. |
+
+Pages and chunks are resources (`almanac://{collection}/{slug}/pages/{page}`, `almanac://{collection}/{slug}/chunks/{chunk}`), read through the same access checks. Results stay under `mcp.max_output_bytes` (48 KiB): passages are dropped from the end and the summary says how many. A collection with a `tool` entry also gets its own read-only search or retrieve tool, fixed to that collection.
+
+Bad input comes back as a tool error (`isError`), not as a protocol error. A search on a filter value that matches nothing suggests listing the filter values first.
 
 ## Index lifecycle
 
