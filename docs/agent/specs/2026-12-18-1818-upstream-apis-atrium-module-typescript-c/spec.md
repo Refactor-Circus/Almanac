@@ -37,7 +37,7 @@ Atrium module
 17. The module registers three widgets (library overview per collection, live index generation, latest eval run) and a ⌘K search source over `POST /search`; every widget and search source declared in the manifest has a component or resolver, and every i18n key used exists.
 18. Each page and widget passes WCAG 2.2 AA checks in Vitest: labelled form controls, named icon-only buttons and links, text (not colour alone) on status badges, results and errors announced in `role="status"` / `role="alert"` regions.
 19. `pnpm typecheck`, `pnpm test` and `pnpm build` pass in `atrium/`; `npm run typecheck` passes in `client/`.
-20. CI has a `client` job (regenerate, type-check, fail on a diff in `openapi.json` or `client/`) and an `atrium` job (install with the frozen lockfile, type-check, test, build, fail on a diff in `dist/atrium`).
+20. CI has a `client` job (regenerate, type-check, fail on a diff in `openapi.json` or `client/`) and a `ui` job (install the Atrium module with the frozen lockfile, type-check, test, build, fail on a diff in `dist/atrium`).
 
 ## Design
 

@@ -18,6 +18,8 @@ Retrieval is hybrid: lexical (BM25) and semantic retrieval fused with reciprocal
 - [Searching and retrieving](#searching-and-retrieving)
 - [HTTP API](#http-api)
 - [MCP](#mcp)
+- [TypeScript client](#typescript-client)
+- [Atrium module](#atrium-module)
 - [Index lifecycle](#index-lifecycle)
 - [Evaluation](#evaluation)
 - [Deletion, retention and erasure](#deletion-retention-and-erasure)
@@ -181,9 +183,9 @@ Routes live under `routes.prefix` (`api/almanac`), named `almanac.*`, behind `ro
 | `POST search`, `POST retrieve`, `GET chunks/{chunk}` | Search, retrieve, read. |
 | `GET/POST generations`, `POST generations/compare`, `POST generations/{generation}/point`, `POST generations/{generation}/retire` | The index lifecycle. |
 | `GET/POST evals`, `POST evals/{set}/runs`, `GET evals/{set}/runs`, `PUT evals/{set}/judgments` | Eval sets, runs and judgments. |
-| `GET history` | Almanac's Keen history. |
+| `GET history` | Almanac's Keen history, while `keen.history.routes` is on. |
 
-With `search.guests` on, search, retrieve, `chunks/{chunk}`, document pages and the two collection routes are registered without `auth:api`. `openapi.json` describes every route (`composer client:generate` regenerates it).
+With `search.guests` on, search, retrieve, `chunks/{chunk}`, document pages and the two collection routes are registered without `auth:api`. `openapi.json` describes every route, and [`@refactor-circus/almanac-client`](#typescript-client) is generated from it.
 
 ## MCP
 
@@ -195,10 +197,36 @@ With `search.guests` on, search, retrieve, `chunks/{chunk}`, document pages and 
 | `list-filter-values-tool`, `list-collections-tool`, `show-document-tool`, `list-documents-tool`, `list-eval-runs-tool` | Read. |
 | `register-document-tool`, `ingest-document-tool` | Write, idempotent. |
 | `withdraw-document-tool`, `delete-document-tool` | Write, destructive. |
+| `list-almanac-history-tool` | Read: Almanac's Keen history, while `keen.history.mcp` is on and Almanac audits. |
 
 Pages and chunks are resources (`almanac://{collection}/{slug}/pages/{page}`, `almanac://{collection}/{slug}/chunks/{chunk}`), read through the same access checks. Results stay under `mcp.max_output_bytes` (48 KiB): passages are dropped from the end and the summary says how many. A collection with a `tool` entry also gets its own read-only search or retrieve tool, fixed to that collection.
 
 Bad input comes back as a tool error (`isError`), not as a protocol error. A search on a filter value that matches nothing suggests listing the filter values first.
+
+## TypeScript client
+
+`client/` is `@refactor-circus/almanac-client`, a typed fetch client over `openapi-fetch`, generated from `openapi.json`:
+
+```ts
+import { createAlmanacClient } from '@refactor-circus/almanac-client';
+
+const almanac = createAlmanacClient({ baseUrl: '/api/almanac', credentials: 'include' });
+const { data } = await almanac.POST('/retrieve', { body: { query: 'adjust the backcheck' } });
+```
+
+`composer client:generate` exports `openapi.json`, regenerates and builds the client, and stamps `client/openapi.sha256`; `composer test` fails while either is stale.
+
+## Atrium module
+
+The package ships an [Atrium](https://github.com/Refactor-Circus/Atrium) module, built into `dist/atrium` and declared in `extra.atrium` (key `almanac`), under the "Knowledge" navigation group:
+
+- **Library** (`/almanac/library`): collections and their documents, filtered by collection, status and text.
+- **Document** (`/almanac/documents/{document}`): metadata, versions with their failures, chunks per version with section path and pages, and ingest now (parse again or re-chunk).
+- **Search playground** (`/almanac/search`): search documents or retrieve passages, by mode, rerank and collection, with the collection's filters and boosts; results show passages and their citations.
+- **Evals** (`/almanac/evals`): eval sets and their runs with metrics.
+- **Index generations** (`/almanac/generations`): generations, point a building one (optionally past the eval gate), compare two.
+
+Widgets: library overview, live index generation and latest eval run. ⌘K searches documents. Registering, editing, deleting and purging documents, judging and creating or retiring generations stay on the API, MCP and console. Rebuild with `pnpm install && pnpm build` in `atrium/`.
 
 ## Index lifecycle
 
@@ -256,7 +284,7 @@ php artisan almanac:eval:import-run hardware bm25.run --label=bm25
 
 ## Integrations
 
-- **Keen** records register, update, withdraw, delete, purge, ingest, page imports, generation create, point (forced points marked) and retire, eval imports, runs and judgments, through their action events. Searches, retrievals and reads are not recorded. Almanac's history is readable with `almanac.audit.view`, and one record's history with that record's `view` policy. `ALMANAC_AUDIT_ENABLED=false` records nothing.
+- **Keen** records register, update, withdraw, delete, purge, ingest, page imports, generation create, point (forced points marked) and retire, eval imports, runs and judgments, through their action events. Searches, retrievals and reads are not recorded. Almanac serves its history itself: `GET history` while `keen.history.routes` is on (`ALMANAC_KEEN_HISTORY_ROUTES`) and `list-almanac-history-tool` while `keen.history.mcp` is on (`ALMANAC_KEEN_HISTORY_MCP`); both are on by default, and the host's `keen.history.enabled` switches every package's history off. The whole history needs `almanac.audit.view`, one record's history that record's `view` policy; guests are always refused. `ALMANAC_AUDIT_ENABLED=false` records nothing.
 - **Cortex** reads the `cortex` section from Keystone's package registry and offers Almanac's MCP tools to its agents as `almanac__{tool}`.
 - **Spotlight** (no dependency) can track the read events by name in your Spotlight config: `DocumentsSearchedActionEvent`, `PassagesRetrievedActionEvent` and `DocumentReadActionEvent`. They carry a `search_id`, so zero-result rate, reformulation rate and read-through (a retrieval followed by a read of one of its results) can be computed from them. Spotlight never tracks guests.
 
@@ -308,7 +336,6 @@ The fake search client keeps indices, aliases and bulk-written documents in memo
 - **Multimodal chunks** (figures and scanned pages) on Elasticsearch's `semantic` field type, once it leaves preview.
 - **Model-assisted judging** for pooling, marked `source: model`.
 - **Learning to rank** from online signals.
-- An **Atrium** module and the generated TypeScript client (`openapi.json` ships).
 
 ## What is not verified
 
