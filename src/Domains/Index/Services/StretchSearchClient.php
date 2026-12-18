@@ -18,8 +18,9 @@ use Throwable;
 
 /**
  * The SearchClient on Stretch: `Stretch::connection()` for what Stretch's
- * client offers, and the connection's native client for what it does not
- * yet (alias targets, inference, info; AC 92).
+ * client offers (alias targets and inference included), and the
+ * connection's native client for what it does not: reading an inference
+ * endpoint (a 404 is "none") and the cluster's info.
  */
 final class StretchSearchClient implements SearchClient
 {
@@ -114,21 +115,8 @@ final class StretchSearchClient implements SearchClient
 
     public function aliasTargets(string $alias): array
     {
-        try {
-            $response = $this->native()->indices()->getAlias(['name' => $alias]);
-        } catch (ClientResponseException $exception) {
-            if ($exception->getCode() === 404) {
-                return [];
-            }
-
-            throw SearchClusterException::during('get_alias', $exception);
-        } catch (Throwable $exception) {
-            throw SearchClusterException::during('get_alias', $exception);
-        }
-
-        $indices = $response instanceof Elasticsearch ? $response->asArray() : [];
-
-        return array_values(array_filter(array_keys($indices), is_string(...)));
+        /** @var list<string> */
+        return $this->run('get_alias', fn (): array => $this->write()->aliasTargets($alias));
     }
 
     public function updateAliases(array $actions): void
@@ -148,19 +136,7 @@ final class StretchSearchClient implements SearchClient
 
     public function inference(string $inferenceId, array $input, ?string $timeout = null): array
     {
-        $params = ['inference_id' => $inferenceId, 'body' => ['input' => $input]];
-
-        if ($timeout !== null) {
-            $params['timeout'] = $timeout;
-        }
-
-        try {
-            $response = $this->native()->inference()->inference($params);
-        } catch (Throwable $exception) {
-            throw SearchClusterException::during('inference', $exception);
-        }
-
-        return $response instanceof Elasticsearch ? $response->asArray() : [];
+        return $this->run('inference', fn (): array => $this->write()->inference($inferenceId, $input, timeout: $timeout));
     }
 
     public function inferenceEndpoint(string $inferenceId): ?array

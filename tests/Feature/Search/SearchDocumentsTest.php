@@ -14,6 +14,7 @@ use RefactorCircus\Almanac\Domains\Search\Data\SearchDocumentsData;
 use RefactorCircus\Almanac\Domains\Search\Events\DocumentsSearchedActionEvent;
 use RefactorCircus\Almanac\Domains\Search\Events\DocumentsSearchingActionEvent;
 use RefactorCircus\Almanac\Domains\Search\Support\SearchDocumentsResult;
+use RefactorCircus\Almanac\Exceptions\ConfigurationException;
 use RefactorCircus\Almanac\Testing\FakeSearchClient;
 use RefactorCircus\Keystone\Contracts\ReadActionEvent;
 use RefactorCircus\Keystone\Testing\FakePermissions;
@@ -122,14 +123,14 @@ it('sends a hybrid rrf retriever with every filter, access included, inside the 
                 ['standard' => ['query' => lexicalQuery('adjust backcheck', $boosts)]],
                 ['standard' => ['query' => semanticQuery('adjust backcheck', $boosts)]],
             ],
+            'rank_window_size' => 50,
+            'rank_constant' => 60,
             'filter' => [
                 ['term' => ['collection' => 'manuals']],
                 $access,
                 ['range' => ['updated_at' => ['gte' => '2026-01-01T00:00:00Z']]],
                 $manufacturer,
             ],
-            'rank_window_size' => 50,
-            'rank_constant' => 60,
         ]])
         ->and($body['collapse'])->toBe(['field' => 'document', 'inner_hits' => [
             'name' => 'best_chunks',
@@ -169,11 +170,22 @@ it('sends weighted rrf and linear retrievers from config', function (): void {
         ['retriever' => ['standard' => ['query' => lexicalQuery('backcheck')]], 'weight' => 2.0],
         ['retriever' => ['standard' => ['query' => semanticQuery('backcheck')]], 'weight' => 1.0],
     ])
-        ->and($linear['retriever']['linear']['retrievers'])->toBe([
-            ['retriever' => ['standard' => ['query' => lexicalQuery('backcheck')]], 'weight' => 0.3, 'normalizer' => 'minmax'],
-            ['retriever' => ['standard' => ['query' => semanticQuery('backcheck')]], 'weight' => 0.7, 'normalizer' => 'minmax'],
-        ])
-        ->and($linear['retriever']['linear'])->toHaveKeys(['filter', 'rank_window_size']);
+        ->and($linear['retriever'])->toBe(['linear' => [
+            'retrievers' => [
+                ['retriever' => ['standard' => ['query' => lexicalQuery('backcheck')]], 'weight' => 0.3, 'normalizer' => 'minmax'],
+                ['retriever' => ['standard' => ['query' => semanticQuery('backcheck')]], 'weight' => 0.7, 'normalizer' => 'minmax'],
+            ],
+            'rank_window_size' => 50,
+            'filter' => $linear['retriever']['linear']['filter'],
+        ]])
+        ->and($linear['retriever']['linear']['filter'][0])->toBe(['term' => ['collection' => 'manuals']]);
+});
+
+it('refuses a linear normalizer Elasticsearch does not know', function (): void {
+    config()->set('almanac.search.linear.normalizer', 'zscore');
+
+    expect(fn (): array => searchDocuments(['query' => 'backcheck', 'mode' => 'linear']))
+        ->toThrow(ConfigurationException::class, 'almanac.search.linear.normalizer');
 });
 
 it('sends no boost clause when the boost weight is 0', function (): void {

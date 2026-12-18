@@ -121,7 +121,12 @@ arch('Elasticsearch is reached only through the SearchClient adapter')
     ->ignoring([
         'RefactorCircus\Almanac\Domains\Index\Services\StretchSearchClient',
         'RefactorCircus\Almanac\Domains\Index\Services\StretchInferenceWarmer',
+        'RefactorCircus\Almanac\Domains\Search\Support\RetrieverBody',
     ]);
+
+arch('the retriever body only builds with Stretch, never sends')
+    ->expect('RefactorCircus\Almanac\Domains\Search\Support\RetrieverBody')
+    ->not->toUse(['Elastic\Elasticsearch', 'RefactorCircus\Stretch\Stretch', 'RefactorCircus\Stretch\Facades', 'RefactorCircus\Stretch\Domains\Connection']);
 
 arch('Tarmac is reached only through its facade, its models, its settled event and its fake parser types')
     ->expect(fn (): array => array_values(array_filter(almanacSourceFiles(), function (string $path): bool {

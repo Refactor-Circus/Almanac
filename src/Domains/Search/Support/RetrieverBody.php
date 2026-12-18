@@ -6,14 +6,18 @@ namespace RefactorCircus\Almanac\Domains\Search\Support;
 
 use RefactorCircus\Almanac\Domains\Index\Support\IndexMapping;
 use RefactorCircus\Almanac\Domains\Search\Enums\RetrievalMode;
+use RefactorCircus\Almanac\Exceptions\ConfigurationException;
+use RefactorCircus\Stretch\Domains\Query\Builders\RetrieverBuilder;
+use RefactorCircus\Stretch\Domains\Query\Enums\Normalizer;
 
 /**
- * The first-stage retriever of a search, built as a plain array (AC 46-48).
- * Stretch's RetrieverBuilder offers only standard, knn and plain rrf, so the
- * weighted `rrf`, `linear` and `text_similarity_reranker` bodies are built
- * here (AC 93, B-15). The filters ScopedQuery gave go in the compound
- * retriever's `filter`, or a standard retriever's `bool.filter`, so they
- * pre-filter the lexical and the semantic candidates alike.
+ * The first-stage retriever of a search (AC 46-48), composed with Stretch's
+ * RetrieverBuilder: (weighted) `rrf`, `linear` and the
+ * `text_similarity_reranker` around either. It only builds the body; the
+ * SearchClient adapter still sends it. The filters ScopedQuery gave go in
+ * the compound retriever's `filter` (none sends no key), or a standard
+ * retriever's `bool.filter`, so they pre-filter the lexical and the
+ * semantic candidates alike.
  */
 final class RetrieverBody
 {
@@ -34,13 +38,13 @@ final class RetrieverBody
             return $retriever;
         }
 
-        return ['text_similarity_reranker' => [
-            'retriever' => $retriever,
-            'field' => 'passage',
-            'inference_id' => SearchSettings::rerankInferenceId(),
-            'inference_text' => (string) $request->query,
-            'rank_window_size' => SearchSettings::rerankWindow(),
-        ]];
+        return (new RetrieverBuilder)->textSimilarityReranker(
+            $retriever,
+            field: 'passage',
+            inferenceText: (string) $request->query,
+            inferenceId: SearchSettings::rerankInferenceId(),
+            rankWindowSize: SearchSettings::rerankWindow(),
+        );
     }
 
     /**
@@ -94,25 +98,20 @@ final class RetrieverBody
      */
     private static function rrf(SearchRequest $request, array $filters): array
     {
+        $builder = new RetrieverBuilder;
         $weights = SearchSettings::rrfWeights();
-        $retrievers = [
-            ['standard' => ['query' => self::lexical($request)]],
-            ['standard' => ['query' => self::semantic($request)]],
-        ];
+        $lexical = ['standard' => ['query' => self::lexical($request)]];
+        $semantic = ['standard' => ['query' => self::semantic($request)]];
 
-        if ($weights !== null) {
-            $retrievers = [
-                ['retriever' => $retrievers[0], 'weight' => $weights['lexical']],
-                ['retriever' => $retrievers[1], 'weight' => $weights['semantic']],
-            ];
-        }
-
-        return ['rrf' => [
-            'retrievers' => $retrievers,
-            'filter' => $filters,
-            'rank_window_size' => SearchSettings::rankWindow(),
-            'rank_constant' => SearchSettings::rankConstant(),
-        ]];
+        return $builder->rrf(
+            $weights === null ? [$lexical, $semantic] : [
+                $builder->weighted($lexical, $weights['lexical']),
+                $builder->weighted($semantic, $weights['semantic']),
+            ],
+            rankWindowSize: SearchSettings::rankWindow(),
+            rankConstant: SearchSettings::rankConstant(),
+            filter: $filters,
+        );
     }
 
     /**
@@ -121,17 +120,19 @@ final class RetrieverBody
      */
     private static function linear(SearchRequest $request, array $filters): array
     {
+        $builder = new RetrieverBuilder;
         $weights = SearchSettings::linearWeights();
-        $normalizer = SearchSettings::linearNormalizer();
+        $normalizer = Normalizer::tryFrom(SearchSettings::linearNormalizer())
+            ?? throw ConfigurationException::forEntry('almanac.search.linear.normalizer', 'use none, minmax or l2_norm');
 
-        return ['linear' => [
-            'retrievers' => [
-                ['retriever' => ['standard' => ['query' => self::lexical($request)]], 'weight' => $weights['lexical'], 'normalizer' => $normalizer],
-                ['retriever' => ['standard' => ['query' => self::semantic($request)]], 'weight' => $weights['semantic'], 'normalizer' => $normalizer],
+        return $builder->linear(
+            [
+                $builder->weighted(['standard' => ['query' => self::lexical($request)]], $weights['lexical'], $normalizer),
+                $builder->weighted(['standard' => ['query' => self::semantic($request)]], $weights['semantic'], $normalizer),
             ],
-            'filter' => $filters,
-            'rank_window_size' => SearchSettings::rankWindow(),
-        ]];
+            rankWindowSize: SearchSettings::rankWindow(),
+            filter: $filters,
+        );
     }
 
     /**
