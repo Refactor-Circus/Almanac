@@ -100,7 +100,10 @@
             "@php vendor/bin/testbench package:purge-skeleton --ansi"
         ],
         "client:generate": [
-            "@php vendor/bin/testbench scramble:export --path=openapi.json"
+            "@php vendor/bin/testbench scramble:export --path=openapi.json",
+            "npm --prefix client ci",
+            "npm --prefix client run generate",
+            "@php bin/client-stamp.php"
         ],
         "local:install": [
             "@php bin/composer-local.php",
