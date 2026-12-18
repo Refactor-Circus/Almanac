@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VueWrapper } from '@vue/test-utils'
 import DocumentPage from '../src/pages/documents/[document].vue'
-import { chooseOption, clearAtriumData, mockAtriumApi, mockPackageApi, mountIntegration, reply, resetPackageApis, setChecked, settle, tableRows, type PackageCall, type PackageRoutes } from '@refactor-circus/atrium/testing'
+import { chooseOption, clearAtriumData, expectAccessible, mockAtriumApi, mockPackageApi, mountIntegration, reply, resetPackageApis, setChecked, settle, tableRows, type PackageCall, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { DOCUMENT_ID, chunk, document, draft, failedVersion, page, requests, screenPayload, version } from './data'
 
 /*
@@ -61,6 +61,8 @@ describe('loading', () => {
     expect(details.text()).toContain('team: Doors')
     expect(details.text()).toContain('erp · DOC-17')
     expect(details.find('[data-testid="almanac-status"]').text()).toBe('Published')
+
+    await expectAccessible(wrapper)
   })
 
   it('lists the versions with where each is in ingest, and why one failed', async () => {
@@ -75,6 +77,8 @@ describe('loading', () => {
     expect(rows[0]!.find('[data-testid="almanac-status"]').text()).toBe('Indexed')
     expect(rows[1]!.find('[data-testid="almanac-status"]').text()).toBe('Failed')
     expect(rows[1]!.find('[data-testid="almanac-version-failure"]').text()).toBe('The parse never settled.')
+
+    await expectAccessible(wrapper)
   })
 
   it('lists the chunks with their section path and page citation, and loads another version\'s', async () => {
@@ -95,6 +99,8 @@ describe('loading', () => {
     await settle()
 
     expect(requests(calls, 'GET', '/documents/{document}/chunks').at(-1)!.query).toEqual({ per_page: '50', version: 'v1' })
+
+    await expectAccessible(wrapper)
   })
 
   it('resolves a slug in a collection through documents.index', async () => {
@@ -118,6 +124,8 @@ describe('loading', () => {
     const refused = await mountDocument()
     expect(refused.find('[data-testid="almanac-details"]').exists()).toBe(false)
     expect(refused.text()).toMatch(/access/i)
+
+    await expectAccessible(refused)
   })
 })
 
@@ -135,6 +143,8 @@ describe('ingest', () => {
     ])
     expect(wrapper.find('[role="status"] [data-testid="almanac-notice"]').text()).toContain('A parse run started')
     expect(requests(calls, 'GET', '/documents/{document}/versions')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('words what was written', async () => {
@@ -145,6 +155,8 @@ describe('ingest', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="almanac-notice"]').text()).toBe('Written: 3 chunks written, 9 unchanged, 1 removed.')
+
+    await expectAccessible(wrapper)
   })
 
   it('puts a refusal in the alert region', async () => {
@@ -156,6 +168,8 @@ describe('ingest', () => {
 
     expect(wrapper.find('[data-testid="almanac-notice"]').exists()).toBe(false)
     expect(wrapper.find('[role="alert"] [data-testid="almanac-forbidden"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('puts a failure\'s message in the alert region', async () => {
@@ -166,5 +180,7 @@ describe('ingest', () => {
     await settle()
 
     expect(wrapper.find('[role="alert"] [data-testid="almanac-error"]').text()).toBe('The reparse field must be true or false.')
+
+    await expectAccessible(wrapper)
   })
 })

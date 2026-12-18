@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VueWrapper } from '@vue/test-utils'
 import EvalsPage from '../src/pages/evals.vue'
-import { clearAtriumData, mockAtriumApi, mockPackageApi, mountIntegration, reply, resetPackageApis, settle, tableRows, useRouter, type PackageCall, type PackageRoutes } from '@refactor-circus/atrium/testing'
+import { clearAtriumData, expectAccessible, mockAtriumApi, mockPackageApi, mountIntegration, reply, resetPackageApis, settle, tableRows, type PackageCall, type PackageRoutes, useRouter } from '@refactor-circus/atrium/testing'
 import { evalRun, evalSet, otherSet, requests, screenPayload } from './data'
 
 /*
@@ -55,6 +55,8 @@ describe('the eval sets', () => {
     expect(rows[0]!.text()).toContain('ndcg@10')
     expect(rows[1]!.text()).toContain('Chunks')
     expect(requests(calls, 'GET', '/evals/{set}/runs')).toEqual([])
+
+    await expectAccessible(wrapper)
   })
 
   it('shows a set\'s runs with their metrics, and keeps the set in the page\'s query', async () => {
@@ -74,6 +76,8 @@ describe('the eval sets', () => {
     expect(runs[0]!.find('[data-testid="almanac-run-primary"]').text()).toBe('0.812')
     expect(runs[0]!.find('[data-testid="almanac-run-metrics"]').text()).toBe('recall@100 0.950 · mrr@10 0.700 · hit@10 1 · judged@10 0.900')
     expect(runs[0]!.text()).toContain('12.5 / 40.3 ms')
+
+    await expectAccessible(wrapper)
   })
 
   it('opens on the set in the page\'s query', async () => {
@@ -101,5 +105,7 @@ describe('the eval sets', () => {
     resetPackageApis()
     almanac({ 'GET /evals': reply(500) })
     expect((await mountEvals()).find('[data-testid="almanac-retry"]').exists()).toBe(true)
+
+    await expectAccessible(refused)
   })
 })

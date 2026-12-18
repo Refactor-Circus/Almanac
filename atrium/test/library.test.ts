@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VueWrapper } from '@vue/test-utils'
 import LibraryPage from '../src/pages/library.vue'
-import { chooseOption, clearAtriumData, findInput, mockAtriumApi, mockPackageApi, mountIntegration, reply, resetPackageApis, selectItems, settle, tableRows, useRouter, type PackageCall, type PackageRoutes } from '@refactor-circus/atrium/testing'
+import { chooseOption, clearAtriumData, expectAccessible, findInput, mockAtriumApi, mockPackageApi, mountIntegration, reply, resetPackageApis, selectItems, settle, tableRows, type PackageCall, type PackageRoutes, useRouter } from '@refactor-circus/atrium/testing'
 import { UPagination } from '@refactor-circus/atrium/ui'
 import { DOCUMENT_ID, document, draft, manuals, page, people, requests, screenPayload } from './data'
 
@@ -65,6 +65,8 @@ describe('the library', () => {
     expect(rows[0]!.find('[data-testid="almanac-document-link"]').attributes('href')).toBe(`/almanac/documents/${DOCUMENT_ID}`)
     expect(rows[0]!.findAll('[data-testid="almanac-status"]').map(badge => badge.text())).toEqual(['Published', 'Indexed'])
     expect(rows[1]!.find('[data-testid="almanac-status"]').text()).toBe('Draft')
+
+    await expectAccessible(wrapper)
   })
 
   it('sends the collection, status and search as query parameters and keeps them in the page\'s query', async () => {
@@ -82,6 +84,8 @@ describe('the library', () => {
 
     expect(requests(calls, 'GET', '/documents').at(-1)!.query).toEqual({ per_page: '25', collection: 'manuals', status: 'published', query: 'closer' })
     expect(useRouter().currentRoute.value.query).toEqual({ collection: 'manuals', status: 'published', query: 'closer' })
+
+    await expectAccessible(wrapper)
   })
 
   it('filters by a collection from its card', async () => {
@@ -92,6 +96,8 @@ describe('the library', () => {
     await settle()
 
     expect(requests(calls, 'GET', '/documents').at(-1)!.query).toEqual({ per_page: '25', collection: 'people' })
+
+    await expectAccessible(wrapper)
   })
 
   it('opens filtered from the page\'s query', async () => {
@@ -112,6 +118,8 @@ describe('the library', () => {
     await settle()
 
     expect(requests(calls, 'GET', '/documents').at(-1)!.query).toEqual({ per_page: '25', page: '2' })
+
+    await expectAccessible(wrapper)
   })
 
   it('says so when nothing matches, and offers a retry when the load fails', async () => {
@@ -123,6 +131,8 @@ describe('the library', () => {
     const failed = await mountLibrary()
     expect(failed.find('[role="alert"][data-testid="almanac-load-error"]').exists()).toBe(true)
     expect(failed.find('[data-testid="almanac-retry"]').exists()).toBe(true)
+
+    await expectAccessible(failed)
   })
 
   it('shows the no-access notice on a 403', async () => {
@@ -131,5 +141,7 @@ describe('the library', () => {
 
     expect(wrapper.find('[data-testid="almanac-documents-table"]').exists()).toBe(false)
     expect(wrapper.text()).toMatch(/access/i)
+
+    await expectAccessible(wrapper)
   })
 })

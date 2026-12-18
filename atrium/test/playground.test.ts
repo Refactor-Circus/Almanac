@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VueWrapper } from '@vue/test-utils'
 import SearchPage from '../src/pages/search.vue'
-import { chooseOption, clearAtriumData, findInput, mockAtriumApi, mockPackageApi, mountIntegration, reply, resetPackageApis, selectItems, setChecked, settle, type PackageCall, type PackageRoutes } from '@refactor-circus/atrium/testing'
+import { chooseOption, clearAtriumData, expectAccessible, findInput, mockAtriumApi, mockPackageApi, mountIntegration, reply, resetPackageApis, selectItems, setChecked, settle, type PackageCall, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { URadioGroup } from '@refactor-circus/atrium/ui'
 import { filterValues, manuals, people, requests, retrieveAnswer, screenPayload, searchAnswer } from './data'
 
@@ -62,6 +62,8 @@ describe('the search form', () => {
     expect(selectItems(wrapper, 'almanac-search-mode').map(item => item.value)).toEqual(['', 'hybrid', 'lexical', 'semantic', 'linear'])
     expect(wrapper.find('[data-testid="almanac-search-filter-team"]').text()).toContain('doors (4)')
     expect(wrapper.find('[data-testid="almanac-search-filter-product"]').text()).toContain('Product (ranks higher)')
+
+    await expectAccessible(wrapper)
   })
 
   it('loads the filter values of the collection chosen', async () => {
@@ -73,6 +75,8 @@ describe('the search form', () => {
 
     expect(requests(calls, 'GET', '/collections/{collection}/filters').at(-1)!.path).toBe('/collections/people/filters')
     expect(wrapper.find('[data-testid="almanac-search-filters"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 })
 
@@ -107,6 +111,8 @@ describe('searching documents', () => {
     expect(passage.find('[data-testid="almanac-passage-pages"]').text()).toBe('pp. 4–5')
     expect(passage.find('[data-testid="almanac-citation"]').text()).toBe('Door closer installation, pp. 4–5 § Backcheck')
     expect(passage.find('[data-testid="almanac-citation"]').attributes('href')).toBe('https://files.test/closer.pdf#page=4')
+
+    await expectAccessible(wrapper)
   })
 
   it('sends filter values by the filter\'s mode: filters restrict, boosts rank', async () => {
@@ -126,6 +132,8 @@ describe('searching documents', () => {
       filters: { team: ['doors', 'locks'] },
       boosts: { product: ['closer'] }
     })
+
+    await expectAccessible(wrapper)
   })
 
   it('says so when reranking failed or nothing matched', async () => {
@@ -136,6 +144,8 @@ describe('searching documents', () => {
 
     expect(wrapper.find('[role="status"] [data-testid="almanac-rerank-failed"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="almanac-no-results"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })
 
@@ -166,6 +176,8 @@ describe('retrieving passages', () => {
     expect(wrapper.find('[data-testid="almanac-citation"]').text()).toBe('Door closer installation, pp. 4–5 § Backcheck')
     expect(wrapper.findAll('[data-testid="almanac-source"]').map(source => source.text())).toEqual(['Door closer installation'])
     expect(wrapper.find('[data-testid="almanac-passages-truncated"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })
 
@@ -178,6 +190,8 @@ describe('failures', () => {
 
     expect(wrapper.find('[role="alert"] [data-testid="almanac-forbidden"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="almanac-results"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('puts a validation message in the alert region', async () => {
@@ -189,5 +203,7 @@ describe('failures', () => {
     await submit(wrapper)
 
     expect(wrapper.find('[role="alert"] [data-testid="almanac-error"]').text()).toBe('The query field is required.')
+
+    await expectAccessible(wrapper)
   })
 })

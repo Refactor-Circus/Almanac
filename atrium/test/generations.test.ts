@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VueWrapper } from '@vue/test-utils'
 import GenerationsPage from '../src/pages/generations.vue'
-import { chooseOption, clearAtriumData, mockAtriumApi, mockPackageApi, mountIntegration, reply, resetPackageApis, selectItems, setChecked, settle, tableRows, type PackageCall, type PackageRoutes } from '@refactor-circus/atrium/testing'
+import { chooseOption, clearAtriumData, expectAccessible, mockAtriumApi, mockPackageApi, mountIntegration, reply, resetPackageApis, selectItems, setChecked, settle, tableRows, type PackageCall, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { BUILDING_ID, buildingGeneration, comparison, liveGeneration, requests, screenPayload } from './data'
 
 /*
@@ -61,8 +61,10 @@ describe('the generations', () => {
     expect(rows[0]!.text()).toContain('a1b2c3d4e5f6')
     expect(rows[0]!.find('[data-testid="almanac-status"]').text()).toBe('Building')
     expect(rows[1]!.find('[data-testid="almanac-status"]').text()).toBe('Live')
-    expect(rows[0]!.find('[data-testid="almanac-point"]').attributes('aria-label')).toBe('Point the alias at almanac_20261215')
+    expect(rows[0]!.find('[data-testid="almanac-point"]').attributes('aria-label')).toBe('Point alias here: almanac_20261215')
     expect(rows[1]!.find('[data-testid="almanac-point"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access notice on a 403', async () => {
@@ -71,6 +73,8 @@ describe('the generations', () => {
 
     expect(wrapper.find('[data-testid="almanac-generations-table"]').exists()).toBe(false)
     expect(wrapper.text()).toMatch(/access/i)
+
+    await expectAccessible(wrapper)
   })
 })
 
@@ -87,6 +91,8 @@ describe('pointing the alias', () => {
     expect(wrapper.find('[role="status"] [data-testid="almanac-notice"]').text()).toBe('almanac now points at almanac_20261215.')
     expect(wrapper.find('[data-testid="almanac-point-card"]').exists()).toBe(false)
     expect(requests(calls, 'GET', '/generations')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('sends force when the gate is skipped', async () => {
@@ -99,6 +105,8 @@ describe('pointing the alias', () => {
     await settle()
 
     expect(requests(calls, 'POST', '/generations/{generation}/point')[0]!.body).toEqual({ force: true })
+
+    await expectAccessible(wrapper)
   })
 
   it('puts the gate\'s refusal in the alert region, keeping the form open', async () => {
@@ -111,6 +119,8 @@ describe('pointing the alias', () => {
 
     const card = wrapper.find('[data-testid="almanac-point-card"]')
     expect(card.find('[role="alert"] [data-testid="almanac-error"]').text()).toBe('ndcg@10 dropped by 0.05 against the live run.')
+
+    await expectAccessible(wrapper)
   })
 
   it('puts a refusal in the alert region', async () => {
@@ -122,6 +132,8 @@ describe('pointing the alias', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="almanac-point-card"] [role="alert"] [data-testid="almanac-forbidden"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })
 
@@ -145,6 +157,8 @@ describe('comparing two generations', () => {
 
     const documents = wrapper.findAll('[data-testid="almanac-compare-document"]').map(row => row.text())
     expect(documents).toEqual(['closer-installContent differs12 → 12 chunks', 'lock-guideMissing4 → 0 chunks'])
+
+    await expectAccessible(wrapper)
   })
 
   it('puts a validation message in the alert region', async () => {
@@ -155,5 +169,7 @@ describe('comparing two generations', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="almanac-compare"] [role="alert"] [data-testid="almanac-error"]').text()).toBe('The to field and from must be different.')
+
+    await expectAccessible(wrapper)
   })
 })

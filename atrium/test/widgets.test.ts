@@ -5,7 +5,7 @@ import AlmanacLatestEvalRun from '../src/components/AlmanacLatestEvalRun.vue'
 import AlmanacLibraryOverview from '../src/components/AlmanacLibraryOverview.vue'
 import AlmanacLiveGeneration from '../src/components/AlmanacLiveGeneration.vue'
 import { useAtrium } from '@refactor-circus/atrium'
-import { mockPackageApi, mountIntegration, reply, resetPackageApis, settle, withSetup, type PackageCall, type PackageRoutes } from '@refactor-circus/atrium/testing'
+import { expectAccessible, mockPackageApi, mountIntegration, reply, resetPackageApis, settle, type PackageCall, type PackageRoutes, withSetup } from '@refactor-circus/atrium/testing'
 import { buildingGeneration, evalRun, evalSet, liveGeneration, manuals, olderRun, otherSet, page, people, requests } from './data'
 
 /*
@@ -77,6 +77,8 @@ describe('almanac.library-overview', () => {
     const rows = wrapper.findAll('[data-testid="almanac-collection-count"]')
     expect(rows.map(row => row.text())).toEqual(['Manuals14 documents', 'People3 documents'])
     expect(rows[0]!.find('a').attributes('href')).toBe('/almanac/library?collection=manuals')
+
+    await expectAccessible(wrapper)
   })
 
   it('says so when no collection is configured', async () => {
@@ -84,6 +86,8 @@ describe('almanac.library-overview', () => {
     const wrapper = await mountDashboard()
 
     expect(wrapper.find('[data-testid="almanac-no-collections"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })
 
@@ -97,6 +101,8 @@ describe('almanac.live-generation', () => {
     expect(live.text()).toContain('Alias almanac')
     expect(live.find('[data-testid="almanac-status"]').text()).toBe('Live')
     expect(wrapper.find('[data-testid="almanac-building"]').text()).toBe('1 generation building')
+
+    await expectAccessible(wrapper)
   })
 
   it('says so when no generation is live', async () => {
@@ -104,6 +110,8 @@ describe('almanac.live-generation', () => {
     const wrapper = await mountDashboard()
 
     expect(wrapper.find('[data-testid="almanac-no-live"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })
 
@@ -119,6 +127,8 @@ describe('almanac.latest-eval-run', () => {
     expect(latest.text()).toContain('ndcg@10')
     expect(wrapper.find('[data-testid="almanac-latest-primary"]').text()).toBe('0.812')
     expect(latest.find('a').attributes('href')).toBe('/almanac/evals?set=door-hardware')
+
+    await expectAccessible(wrapper)
   })
 
   it('says so when no set has run', async () => {
@@ -126,6 +136,8 @@ describe('almanac.latest-eval-run', () => {
     const wrapper = await mountDashboard()
 
     expect(wrapper.find('[data-testid="almanac-no-runs"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })
 
@@ -137,6 +149,8 @@ describe('failures', () => {
     expect(wrapper.findAll('[data-testid="almanac-collection-count"]')).toHaveLength(0)
     expect(wrapper.text()).not.toContain('failed to load')
     expect(wrapper.text().match(/access/gi)?.length).toBeGreaterThanOrEqual(3)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the error card on each widget when Almanac fails', async () => {
@@ -146,5 +160,7 @@ describe('failures', () => {
     expect(wrapper.find('[data-testid="almanac-live"]').exists()).toBe(false)
     expect(wrapper.text().match(/failed to load/g)).toHaveLength(3)
     expect(wrapper.findAll('[role="alert"]').length).toBeGreaterThanOrEqual(3)
+
+    await expectAccessible(wrapper)
   })
 })
