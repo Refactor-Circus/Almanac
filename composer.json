@@ -24,7 +24,7 @@
     ],
     "require": {
         "php": "^8.5",
-        "elasticsearch/elasticsearch": "^8.15|^9.5",
+        "elasticsearch/elasticsearch": "^8.18|^9.5",
         "laravel/framework": "^13.46",
         "laravel/mcp": "^1.3",
         "refactor-circus/impex": "^4.0",
