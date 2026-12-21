@@ -24,12 +24,13 @@
     ],
     "require": {
         "php": "^8.5",
+        "elasticsearch/elasticsearch": "^8.18|^9.5",
         "laravel/framework": "^13.46",
         "laravel/mcp": "^1.3",
-        "refactor-circus/impex": "^3.0",
-        "refactor-circus/keen": "^3.1",
-        "refactor-circus/keystone": "^3.0",
-        "refactor-circus/stretch": "^1.1",
+        "refactor-circus/impex": "^4.0",
+        "refactor-circus/keen": "^4.0",
+        "refactor-circus/keystone": "^4.0",
+        "refactor-circus/stretch": "^1.2",
         "refactor-circus/tarmac": "^0.3"
     },
     "require-dev": {
@@ -100,7 +101,10 @@
             "@php vendor/bin/testbench package:purge-skeleton --ansi"
         ],
         "client:generate": [
-            "@php vendor/bin/testbench scramble:export --path=openapi.json"
+            "@php vendor/bin/testbench scramble:export --path=openapi.json",
+            "npm --prefix client ci",
+            "npm --prefix client run generate",
+            "@php bin/client-stamp.php"
         ],
         "local:install": [
             "@php bin/composer-local.php",
@@ -121,6 +125,16 @@
             "aliases": {
                 "Almanac": "RefactorCircus\\Almanac\\Facades\\Almanac"
             }
+        },
+        "atrium": {
+            "key": "almanac",
+            "scripts": [
+                "dist/atrium/atrium.js"
+            ],
+            "styles": [
+                "dist/atrium/atrium.css"
+            ],
+            "integration": "dist/atrium/integration.json"
         },
         "branch-alias": {
             "dev-main": "0.1.x-dev"

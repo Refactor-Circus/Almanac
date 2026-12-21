@@ -11,6 +11,7 @@ composer.lock
 .vscode
 composer.local.json
 composer.local.lock
+composer.local.overrides.json
 
 # ringside generated files
 /docs/agent/standards.index.yml
@@ -21,7 +22,6 @@ composer.local.lock
 /.agents/agents/ring-master-*.md
 /client/node_modules
 /atrium/node_modules
-composer.local.overrides.json
 /docs/agent/specs/*/.*
 /docs/agent/specs/**/*.tmp.*
 /docs/agent/specs/*/*body*.md
