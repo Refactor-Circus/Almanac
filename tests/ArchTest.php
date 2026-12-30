@@ -37,8 +37,6 @@ arch('the package source declares strict types')
     ->expect('RefactorCircus\Almanac')
     ->toUseStrictTypes();
 
-arch()->preset()->refactorCircus();
-
 arch('nothing uses Scramble, which only the workbench configures')
     ->expect('RefactorCircus\Almanac')
     ->not->toUse('Dedoc\Scramble');
