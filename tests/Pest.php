@@ -10,9 +10,6 @@ use Illuminate\Support\Facades\Storage;
 use RefactorCircus\Almanac\Support\Authorization\AlmanacAbilities;
 use RefactorCircus\Almanac\Tests\TestCase;
 use RefactorCircus\Keystone\Testing\FakePermissions;
-use RefactorCircus\Standards\Pest\ArchPreset;
-
-ArchPreset::register();
 
 uses(TestCase::class)->in('Feature');
 
