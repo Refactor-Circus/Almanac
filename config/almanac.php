@@ -654,6 +654,9 @@ return [
     |
     | enabled: On by default (ALMANAC_AUDIT_ENABLED). Off, Keen records nothing.
     |
+    | With Laravel Pennant, `audit.enabled` is only the starting value of the
+    | `almanac.keen` flag, which then decides, for everyone.
+    |
     */
 
     'audit' => [
