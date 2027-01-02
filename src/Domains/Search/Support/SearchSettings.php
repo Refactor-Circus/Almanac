@@ -6,6 +6,7 @@ namespace RefactorCircus\Almanac\Domains\Search\Support;
 
 use RefactorCircus\Almanac\Domains\Search\Enums\RetrievalMode;
 use RefactorCircus\Almanac\Exceptions\ConfigurationException;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 /**
  * The `almanac.search` and `almanac.retrieve` config, read on every call
@@ -68,9 +69,12 @@ final class SearchSettings
         return is_string($normalizer) && $normalizer !== '' ? $normalizer : 'minmax';
     }
 
+    /**
+     * The `rerank` feature, for the signed-in user.
+     */
     public static function rerankEnabled(): bool
     {
-        return config('almanac.search.rerank.enabled') === true;
+        return app(PackageRegistry::class)->get('almanac')->active('rerank');
     }
 
     /**

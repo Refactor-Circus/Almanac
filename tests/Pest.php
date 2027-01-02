@@ -8,10 +8,12 @@ use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use RefactorCircus\Almanac\Support\Authorization\AlmanacAbilities;
+use RefactorCircus\Almanac\Tests\PennantTestCase;
 use RefactorCircus\Almanac\Tests\TestCase;
 use RefactorCircus\Keystone\Testing\FakePermissions;
 
 uses(TestCase::class)->in('Feature');
+uses(PennantTestCase::class)->in('Pennant');
 
 /**
  * Lets a test boot the application again with config set before the
