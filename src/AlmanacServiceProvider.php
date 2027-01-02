@@ -20,7 +20,8 @@ class AlmanacServiceProvider extends PackageServiceProvider
 {
     protected function definition(): Package
     {
-        return Package::make('almanac', __NAMESPACE__)->label('Almanac')->server(AlmanacServer::class);
+        return Package::make('almanac', __NAMESPACE__)->label('Almanac')->server(AlmanacServer::class)
+            ->feature('rerank', config: 'search.rerank.enabled', default: false, strict: true);
     }
 
     public function register(): void
