@@ -15,6 +15,7 @@ use RefactorCircus\Almanac\Domains\Search\Contracts\AccessScope;
 use RefactorCircus\Almanac\Domains\Search\Data\SearchDocumentsData;
 use RefactorCircus\Almanac\Domains\Search\Events\DocumentsSearchedActionEvent;
 use RefactorCircus\Almanac\Domains\Search\Events\DocumentsSearchingActionEvent;
+use RefactorCircus\Almanac\Domains\Search\Events\DocumentsSearchingFailedActionEvent;
 use RefactorCircus\Almanac\Domains\Search\Services\SearchRequestResolver;
 use RefactorCircus\Almanac\Domains\Search\Support\AccessFilter;
 use RefactorCircus\Almanac\Domains\Search\Support\Citations;
@@ -28,6 +29,7 @@ use RefactorCircus\Almanac\Domains\Search\Support\SearchDocumentsResult;
 use RefactorCircus\Almanac\Domains\Search\Support\SearchRequest;
 use RefactorCircus\Almanac\Domains\Search\Support\SearchSettings;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Ranked documents of a collection (AC 45-52): the first-stage retriever
@@ -58,27 +60,35 @@ final class SearchDocumentsAction extends Action
         $searchId = strtolower((string) Str::ulid());
         $includeQuery = SearchSettings::eventsIncludeQuery();
 
-        DocumentsSearchingActionEvent::dispatch($searchId, $data->collection, $includeQuery ? $data->query : null, $actor);
+        $announced = [$searchId, $data->collection, $includeQuery ? $data->query : null, $actor];
 
-        $request = $this->resolver->resolve($this->resolver->preprocess($data), $data);
-        $size = min($data->size ?? SearchSettings::defaultSize(), SearchSettings::maxSize());
+        DocumentsSearchingActionEvent::dispatch(...$announced);
 
-        if ($request->query !== null && $data->page * $size > $request->window()) {
-            throw ValidationException::withMessages(['page' => "Results stop at {$request->window()}; page {$data->page} of {$size} lies beyond them. Narrow the search instead."]);
+        try {
+            $request = $this->resolver->resolve($this->resolver->preprocess($data), $data);
+            $size = min($data->size ?? SearchSettings::defaultSize(), SearchSettings::maxSize());
+
+            if ($request->query !== null && $data->page * $size > $request->window()) {
+                throw ValidationException::withMessages(['page' => "Results stop at {$request->window()}; page {$data->page} of {$size} lies beyond them. Narrow the search instead."]);
+            }
+
+            $scope = new ScopedQuery($access ?? $this->scope->for($actor), $request->collection->key);
+            $fields = $this->library->fieldsOf($request->collection);
+            $index ??= ChunkWriter::alias();
+
+            [[$hits, $facetResponse], $request, $rerankFailed] = RerankFallback::run(
+                $request,
+                fn (SearchRequest $request): array => $this->send($index, $request, $scope, $fields, $data->page, $size),
+            );
+
+            $results = array_map(fn (array $hit): DocumentResult => $this->result($hit, $fields), $hits);
+            $facets = Facets::read($fields, $facetResponse);
+            $mode = $request->query === null ? null : $request->mode->value;
+        } catch (Throwable $exception) {
+            DocumentsSearchingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
         }
-
-        $scope = new ScopedQuery($access ?? $this->scope->for($actor), $request->collection->key);
-        $fields = $this->library->fieldsOf($request->collection);
-        $index ??= ChunkWriter::alias();
-
-        [[$hits, $facetResponse], $request, $rerankFailed] = RerankFallback::run(
-            $request,
-            fn (SearchRequest $request): array => $this->send($index, $request, $scope, $fields, $data->page, $size),
-        );
-
-        $results = array_map(fn (array $hit): DocumentResult => $this->result($hit, $fields), $hits);
-        $facets = Facets::read($fields, $facetResponse);
-        $mode = $request->query === null ? null : $request->mode->value;
 
         DocumentsSearchedActionEvent::dispatch(
             $searchId,

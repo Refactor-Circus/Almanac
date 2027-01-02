@@ -73,8 +73,8 @@ arch('action input validates itself')
     ->expect(fn (): array => Arch::dataWithoutRules(Arch::domainClasses('RefactorCircus\Almanac', ALMANAC_DOMAINS, 'Data')))
     ->toBeEmpty();
 
-arch('every action dispatches a starting and a finished event')
-    ->expect(fn (): array => Arch::actionEventGaps(ALMANAC_DOMAINS.'/*/Actions/*.php'))
+arch('every action dispatches a starting, a finished and a failed event')
+    ->expect(fn (): array => Arch::actionEventGaps(ALMANAC_DOMAINS.'/*/Actions/*.php', failed: true))
     ->toBeEmpty();
 
 /**

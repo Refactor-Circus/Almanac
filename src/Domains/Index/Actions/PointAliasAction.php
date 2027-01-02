@@ -13,9 +13,11 @@ use RefactorCircus\Almanac\Domains\Index\Contracts\SearchClient;
 use RefactorCircus\Almanac\Domains\Index\Enums\GenerationStatus;
 use RefactorCircus\Almanac\Domains\Index\Events\AliasPointedActionEvent;
 use RefactorCircus\Almanac\Domains\Index\Events\AliasPointingActionEvent;
+use RefactorCircus\Almanac\Domains\Index\Events\AliasPointingFailedActionEvent;
 use RefactorCircus\Almanac\Domains\Index\Models\IndexGenerationModel;
 use RefactorCircus\Almanac\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Move the alias to a generation in one atomic `_aliases` call (AC 40): the
@@ -55,21 +57,29 @@ final class PointAliasAction extends Action
             Log::warning("Almanac: the alias [{$generation->alias}] was pointed at [{$generation->name}] with --force over the eval gate: {$refusal}");
         }
 
-        AliasPointingActionEvent::dispatch($generation, $previous, $refusal !== null);
+        $announced = [$generation, $previous, $refusal !== null];
 
-        $actions = [];
+        AliasPointingActionEvent::dispatch(...$announced);
 
-        foreach ($this->client->aliasTargets($generation->alias) as $index) {
-            $actions[] = ['remove' => ['index' => $index, 'alias' => $generation->alias]];
+        try {
+            $actions = [];
+
+            foreach ($this->client->aliasTargets($generation->alias) as $index) {
+                $actions[] = ['remove' => ['index' => $index, 'alias' => $generation->alias]];
+            }
+
+            $actions[] = ['add' => ['index' => $generation->name, 'alias' => $generation->alias]];
+            $this->client->updateAliases($actions);
+
+            Tables::db()->transaction(function () use ($generation, $previous): void {
+                $previous?->forceFill(['status' => GenerationStatus::Retired, 'retired_at' => Carbon::now()])->save();
+                $generation->forceFill(['status' => GenerationStatus::Live, 'pointed_at' => Carbon::now(), 'retired_at' => null])->save();
+            });
+        } catch (Throwable $exception) {
+            AliasPointingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
         }
-
-        $actions[] = ['add' => ['index' => $generation->name, 'alias' => $generation->alias]];
-        $this->client->updateAliases($actions);
-
-        Tables::db()->transaction(function () use ($generation, $previous): void {
-            $previous?->forceFill(['status' => GenerationStatus::Retired, 'retired_at' => Carbon::now()])->save();
-            $generation->forceFill(['status' => GenerationStatus::Live, 'pointed_at' => Carbon::now(), 'retired_at' => null])->save();
-        });
 
         AliasPointedActionEvent::dispatch($generation, $previous, $refusal !== null);
 

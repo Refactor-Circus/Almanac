@@ -11,7 +11,9 @@ use RefactorCircus\Almanac\Domains\Library\Contracts\PublicationRule;
 use RefactorCircus\Almanac\Domains\Library\Data\ExportMarkdownData;
 use RefactorCircus\Almanac\Domains\Library\Events\MarkdownExportedActionEvent;
 use RefactorCircus\Almanac\Domains\Library\Events\MarkdownExportingActionEvent;
+use RefactorCircus\Almanac\Domains\Library\Events\MarkdownExportingFailedActionEvent;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Export a collection's published documents as Markdown files (AC 68):
@@ -31,42 +33,48 @@ final class ExportMarkdownAction extends Action
     {
         MarkdownExportingActionEvent::dispatch($data);
 
-        $disk = Storage::disk($data->disk);
-        $prefix = trim($data->prefix, '/');
-        $published = [];
-        $written = 0;
+        try {
+            $disk = Storage::disk($data->disk);
+            $prefix = trim($data->prefix, '/');
+            $published = [];
+            $written = 0;
 
-        $documents = DocumentModel::query()->published()->inCollection($data->collection)->with(['owners', 'terms'])->orderBy('id')->get();
+            $documents = DocumentModel::query()->published()->inCollection($data->collection)->with(['owners', 'terms'])->orderBy('id')->get();
 
-        foreach ($documents as $document) {
-            if (! $this->publication->publishes($document)) {
-                continue;
+            foreach ($documents as $document) {
+                if (! $this->publication->publishes($document)) {
+                    continue;
+                }
+
+                $path = ltrim($prefix.'/'.$document->slug.'.md', '/');
+                $published[$path] = true;
+
+                if ($data->since !== null && $document->updated_at->lt($data->since) && $disk->exists($path)) {
+                    continue;
+                }
+
+                $version = $document->currentVersion();
+
+                if ($version === null || ! $version->status->hasChunks()) {
+                    continue;
+                }
+
+                $disk->put($path, $this->markdown($document, array_values($version->chunks()->get()->all()), $version->version_key));
+                $written++;
             }
 
-            $path = ltrim($prefix.'/'.$document->slug.'.md', '/');
-            $published[$path] = true;
+            $removed = 0;
 
-            if ($data->since !== null && $document->updated_at->lt($data->since) && $disk->exists($path)) {
-                continue;
+            foreach ($disk->allFiles($prefix) as $file) {
+                if (str_ends_with($file, '.md') && ! isset($published[$file])) {
+                    $disk->delete($file);
+                    $removed++;
+                }
             }
+        } catch (Throwable $exception) {
+            MarkdownExportingFailedActionEvent::dispatch($exception, $data);
 
-            $version = $document->currentVersion();
-
-            if ($version === null || ! $version->status->hasChunks()) {
-                continue;
-            }
-
-            $disk->put($path, $this->markdown($document, array_values($version->chunks()->get()->all()), $version->version_key));
-            $written++;
-        }
-
-        $removed = 0;
-
-        foreach ($disk->allFiles($prefix) as $file) {
-            if (str_ends_with($file, '.md') && ! isset($published[$file])) {
-                $disk->delete($file);
-                $removed++;
-            }
+            throw $exception;
         }
 
         MarkdownExportedActionEvent::dispatch($data, $written, $removed);

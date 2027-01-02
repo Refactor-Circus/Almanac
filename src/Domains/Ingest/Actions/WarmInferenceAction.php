@@ -9,7 +9,9 @@ use RefactorCircus\Almanac\Domains\Index\Contracts\InferenceWarmer;
 use RefactorCircus\Almanac\Domains\Index\Support\Pipeline;
 use RefactorCircus\Almanac\Domains\Ingest\Events\InferenceWarmedActionEvent;
 use RefactorCircus\Almanac\Domains\Ingest\Events\InferenceWarmingActionEvent;
+use RefactorCircus\Almanac\Domains\Ingest\Events\InferenceWarmingFailedActionEvent;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Ask every inference endpoint the pipeline writes with for one inference
@@ -30,15 +32,21 @@ final class WarmInferenceAction extends Action
     {
         InferenceWarmingActionEvent::dispatch();
 
-        $endpoints = [];
+        try {
+            $endpoints = [];
 
-        if ($this->config->get('almanac.warm.enabled') !== false) {
-            foreach (array_unique(Pipeline::fromConfig()->writeEndpoints()) as $endpoint) {
-                $endpoints[$endpoint] = $this->warmer->warm($endpoint);
+            if ($this->config->get('almanac.warm.enabled') !== false) {
+                foreach (array_unique(Pipeline::fromConfig()->writeEndpoints()) as $endpoint) {
+                    $endpoints[$endpoint] = $this->warmer->warm($endpoint);
+                }
             }
-        }
 
-        $ready = ! in_array(false, $endpoints, true);
+            $ready = ! in_array(false, $endpoints, true);
+        } catch (Throwable $exception) {
+            InferenceWarmingFailedActionEvent::dispatch($exception);
+
+            throw $exception;
+        }
 
         InferenceWarmedActionEvent::dispatch($ready, $endpoints);
 

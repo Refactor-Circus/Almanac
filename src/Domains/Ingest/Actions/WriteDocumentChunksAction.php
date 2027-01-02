@@ -11,12 +11,14 @@ use RefactorCircus\Almanac\Domains\Document\Models\DocumentModel;
 use RefactorCircus\Almanac\Domains\Document\Models\DocumentVersionModel;
 use RefactorCircus\Almanac\Domains\Index\Services\ChunkWriter;
 use RefactorCircus\Almanac\Domains\Ingest\Events\DocumentChunksWritingActionEvent;
+use RefactorCircus\Almanac\Domains\Ingest\Events\DocumentChunksWritingFailedActionEvent;
 use RefactorCircus\Almanac\Domains\Ingest\Events\DocumentChunksWrittenActionEvent;
 use RefactorCircus\Almanac\Support\Tables;
 use RefactorCircus\Impex\Domains\Flow\Concerns\CanResume;
 use RefactorCircus\Impex\Domains\Flow\Contracts\Resumable;
 use RefactorCircus\Impex\Domains\Run\Data\Resume;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Write a version's stored chunks to every write target, `bulk_size` per
@@ -47,34 +49,40 @@ final class WriteDocumentChunksAction extends Action implements Resumable
 
         DocumentChunksWritingActionEvent::dispatch($document, $versionKey, $from);
 
-        $model = DocumentModel::withTrashed()->where('uuid', $document)->first();
-        $version = $model?->currentVersion();
+        try {
+            $model = DocumentModel::withTrashed()->where('uuid', $document)->first();
+            $version = $model?->currentVersion();
 
-        if ($model === null || $version === null || $version->version_key !== $versionKey || ! $version->status->hasChunks()) {
-            return ['status' => 'superseded', 'written' => 0, 'unchanged' => 0, 'removed' => 0];
+            if ($model === null || $version === null || $version->version_key !== $versionKey || ! $version->status->hasChunks()) {
+                return ['status' => 'superseded', 'written' => 0, 'unchanged' => 0, 'removed' => 0];
+            }
+
+            $result = $this->writer->write($model, $version, $from, fn (): bool => $this->outOfTime());
+
+            if ($result->next !== null) {
+                Tables::db()->transaction(fn (): bool => $version->forceFill(['chunks_written' => $result->next])->save());
+
+                return $this->yieldTo($result->next.':'.$versionKey);
+            }
+
+            Tables::db()->transaction(function () use ($model, $version): void {
+                DocumentVersionModel::query()
+                    ->where('document_id', $model->id)
+                    ->whereKeyNot($version->id)
+                    ->whereIn('status', [VersionStatus::Indexed->value, VersionStatus::Chunked->value])
+                    ->update(['status' => VersionStatus::Superseded->value, 'updated_at' => Carbon::now()]);
+
+                $version->forceFill([
+                    'status' => VersionStatus::Indexed,
+                    'chunks_written' => $version->chunk_count,
+                    'indexed_at' => Carbon::now(),
+                ])->save();
+            });
+        } catch (Throwable $exception) {
+            DocumentChunksWritingFailedActionEvent::dispatch($exception, $document, $versionKey, $from);
+
+            throw $exception;
         }
-
-        $result = $this->writer->write($model, $version, $from, fn (): bool => $this->outOfTime());
-
-        if ($result->next !== null) {
-            Tables::db()->transaction(fn (): bool => $version->forceFill(['chunks_written' => $result->next])->save());
-
-            return $this->yieldTo($result->next.':'.$versionKey);
-        }
-
-        Tables::db()->transaction(function () use ($model, $version): void {
-            DocumentVersionModel::query()
-                ->where('document_id', $model->id)
-                ->whereKeyNot($version->id)
-                ->whereIn('status', [VersionStatus::Indexed->value, VersionStatus::Chunked->value])
-                ->update(['status' => VersionStatus::Superseded->value, 'updated_at' => Carbon::now()]);
-
-            $version->forceFill([
-                'status' => VersionStatus::Indexed,
-                'chunks_written' => $version->chunk_count,
-                'indexed_at' => Carbon::now(),
-            ])->save();
-        });
 
         DocumentChunksWrittenActionEvent::dispatch($document, $versionKey, $result->toArray());
 

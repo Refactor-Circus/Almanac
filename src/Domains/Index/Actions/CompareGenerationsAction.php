@@ -9,8 +9,10 @@ use RefactorCircus\Almanac\Domains\Index\Contracts\SearchClient;
 use RefactorCircus\Almanac\Domains\Index\Data\CompareGenerationsData;
 use RefactorCircus\Almanac\Domains\Index\Events\GenerationsComparedActionEvent;
 use RefactorCircus\Almanac\Domains\Index\Events\GenerationsComparingActionEvent;
+use RefactorCircus\Almanac\Domains\Index\Events\GenerationsComparingFailedActionEvent;
 use RefactorCircus\Almanac\Domains\Library\Contracts\PublicationRule;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Compare two indexes on a seeded sample of documents (AC 42). Each sampled
@@ -35,26 +37,32 @@ final class CompareGenerationsAction extends Action
     {
         GenerationsComparingActionEvent::dispatch($data);
 
-        $documents = $this->sample($data);
-        $keys = array_map(fn (DocumentModel $document): string => $data->keyField === 'slug' ? $document->slug : $document->uuid, $documents);
-        [$from, $fromTruncated] = $this->fingerprints($data->from, $data->keyField, $keys);
-        [$to, $toTruncated] = $this->fingerprints($data->to, $data->keyField, $keys);
-        $rows = [];
-        $summary = [];
+        try {
+            $documents = $this->sample($data);
+            $keys = array_map(fn (DocumentModel $document): string => $data->keyField === 'slug' ? $document->slug : $document->uuid, $documents);
+            [$from, $fromTruncated] = $this->fingerprints($data->from, $data->keyField, $keys);
+            [$to, $toTruncated] = $this->fingerprints($data->to, $data->keyField, $keys);
+            $rows = [];
+            $summary = [];
 
-        foreach ($documents as $i => $document) {
-            $key = $keys[$i];
-            $status = $this->status($from[$key] ?? null, $to[$key] ?? null, $document, $data->coverageOnly);
+            foreach ($documents as $i => $document) {
+                $key = $keys[$i];
+                $status = $this->status($from[$key] ?? null, $to[$key] ?? null, $document, $data->coverageOnly);
 
-            if ($status === null) {
-                continue;
+                if ($status === null) {
+                    continue;
+                }
+
+                $summary[$status] = ($summary[$status] ?? 0) + 1;
+                $rows[] = ['key' => $key, 'slug' => $document->slug, 'status' => $status, 'from' => $from[$key]['count'] ?? 0, 'to' => $to[$key]['count'] ?? 0];
             }
 
-            $summary[$status] = ($summary[$status] ?? 0) + 1;
-            $rows[] = ['key' => $key, 'slug' => $document->slug, 'status' => $status, 'from' => $from[$key]['count'] ?? 0, 'to' => $to[$key]['count'] ?? 0];
-        }
+            ksort($summary);
+        } catch (Throwable $exception) {
+            GenerationsComparingFailedActionEvent::dispatch($exception, $data);
 
-        ksort($summary);
+            throw $exception;
+        }
 
         GenerationsComparedActionEvent::dispatch($data, $summary);
 

@@ -10,9 +10,11 @@ use RefactorCircus\Almanac\Domains\Document\Data\ListDocumentsData;
 use RefactorCircus\Almanac\Domains\Document\Enums\DocumentVisibility;
 use RefactorCircus\Almanac\Domains\Document\Events\DocumentsListedActionEvent;
 use RefactorCircus\Almanac\Domains\Document\Events\DocumentsListingActionEvent;
+use RefactorCircus\Almanac\Domains\Document\Events\DocumentsListingFailedActionEvent;
 use RefactorCircus\Almanac\Domains\Document\Models\DocumentModel;
 use RefactorCircus\Almanac\Domains\Search\Support\AccessFilter;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Registered documents, newest change first, a page at a time. Without an
@@ -28,7 +30,13 @@ final class ListDocumentsAction extends Action
     {
         DocumentsListingActionEvent::dispatch($data);
 
-        $page = $this->query($data, $access)->paginate($data->perPage, ['*'], 'page', $data->page);
+        try {
+            $page = $this->query($data, $access)->paginate($data->perPage, ['*'], 'page', $data->page);
+        } catch (Throwable $exception) {
+            DocumentsListingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         DocumentsListedActionEvent::dispatch($data, $page->total());
 

@@ -10,10 +10,12 @@ use RefactorCircus\Almanac\Domains\Document\Models\DocumentVersionModel;
 use RefactorCircus\Almanac\Domains\Index\Services\ChunkWriter;
 use RefactorCircus\Almanac\Domains\Ingest\Events\DocumentReconciledActionEvent;
 use RefactorCircus\Almanac\Domains\Ingest\Events\DocumentReconcilingActionEvent;
+use RefactorCircus\Almanac\Domains\Ingest\Events\DocumentReconcilingFailedActionEvent;
 use RefactorCircus\Almanac\Domains\Ingest\Services\IndexRuns;
 use RefactorCircus\Almanac\Domains\Ingest\Services\VersionChunker;
 use RefactorCircus\Almanac\Domains\Library\Contracts\PublicationRule;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * One cheap, bounded item of the ingest batch (AC 22). It never parses
@@ -50,8 +52,14 @@ final class ReconcileDocumentAction extends Action
 
         DocumentReconcilingActionEvent::dispatch($uuid, $reparse, $rechunk);
 
-        $document = DocumentModel::withTrashed()->with(['owners', 'terms'])->where('uuid', $uuid)->first();
-        $result = $this->reconcile($uuid, $document, $reparse, $rechunk);
+        try {
+            $document = DocumentModel::withTrashed()->with(['owners', 'terms'])->where('uuid', $uuid)->first();
+            $result = $this->reconcile($uuid, $document, $reparse, $rechunk);
+        } catch (Throwable $exception) {
+            DocumentReconcilingFailedActionEvent::dispatch($exception, $uuid, $reparse, $rechunk);
+
+            throw $exception;
+        }
 
         DocumentReconciledActionEvent::dispatch($uuid, $result['outcome'], $result);
 

@@ -11,6 +11,7 @@ use RefactorCircus\Almanac\Domains\Eval\Data\ImportEvalSetData;
 use RefactorCircus\Almanac\Domains\Eval\Enums\JudgmentSource;
 use RefactorCircus\Almanac\Domains\Eval\Events\EvalSetImportedActionEvent;
 use RefactorCircus\Almanac\Domains\Eval\Events\EvalSetImportingActionEvent;
+use RefactorCircus\Almanac\Domains\Eval\Events\EvalSetImportingFailedActionEvent;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalJudgmentModel;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalQueryModel;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalSetModel;
@@ -18,6 +19,7 @@ use RefactorCircus\Almanac\Domains\Eval\Support\TrecFormat;
 use RefactorCircus\Almanac\Domains\Library\Services\Library;
 use RefactorCircus\Almanac\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Import an eval set (AC 69). Re-importing replaces the set's queries and
@@ -33,7 +35,13 @@ final class ImportEvalSetAction extends Action
 
         EvalSetImportingActionEvent::dispatch($data);
 
-        [$set, $judgments] = Tables::db()->transaction(fn (): array => $this->store($data, $queries));
+        try {
+            [$set, $judgments] = Tables::db()->transaction(fn (): array => $this->store($data, $queries));
+        } catch (Throwable $exception) {
+            EvalSetImportingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         EvalSetImportedActionEvent::dispatch($set, count($queries), $judgments);
 
