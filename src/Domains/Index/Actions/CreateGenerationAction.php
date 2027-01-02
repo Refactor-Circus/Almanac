@@ -11,11 +11,13 @@ use RefactorCircus\Almanac\Domains\Index\Contracts\SearchClient;
 use RefactorCircus\Almanac\Domains\Index\Enums\GenerationStatus;
 use RefactorCircus\Almanac\Domains\Index\Events\GenerationCreatedActionEvent;
 use RefactorCircus\Almanac\Domains\Index\Events\GenerationCreatingActionEvent;
+use RefactorCircus\Almanac\Domains\Index\Events\GenerationCreatingFailedActionEvent;
 use RefactorCircus\Almanac\Domains\Index\Models\IndexGenerationModel;
 use RefactorCircus\Almanac\Domains\Index\Services\ChunkWriter;
 use RefactorCircus\Almanac\Domains\Index\Support\Pipeline;
 use RefactorCircus\Almanac\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Create a concrete index `{alias}-{YmdHi}` from the configured pipeline and
@@ -34,26 +36,32 @@ final class CreateGenerationAction extends Action
     {
         GenerationCreatingActionEvent::dispatch($note, $point);
 
-        $alias = ChunkWriter::alias();
-        $pipeline = Pipeline::fromConfig();
-        $name = $this->freeName($alias);
+        try {
+            $alias = ChunkWriter::alias();
+            $pipeline = Pipeline::fromConfig();
+            $name = $this->freeName($alias);
 
-        $body = $pipeline->index;
-        $body['mappings']['_meta'] = ['almanac' => ['pipeline_hash' => $pipeline->hash()]];
+            $body = $pipeline->index;
+            $body['mappings']['_meta'] = ['almanac' => ['pipeline_hash' => $pipeline->hash()]];
 
-        $this->client->createIndex($name, $body);
+            $this->client->createIndex($name, $body);
 
-        $generation = Tables::db()->transaction(fn (): IndexGenerationModel => IndexGenerationModel::query()->create([
-            'name' => $name,
-            'alias' => $alias,
-            'connection' => (string) (config('almanac.index.write_connection') ?: config('almanac.index.connection') ?: 'default'),
-            'pipeline' => $pipeline->describe(),
-            'pipeline_hash' => $pipeline->hash(),
-            'status' => GenerationStatus::Building,
-            'created_by_type' => $actor instanceof Model ? $actor->getMorphClass() : null,
-            'created_by_id' => $actor?->getAuthIdentifier(),
-            'notes' => $note,
-        ]));
+            $generation = Tables::db()->transaction(fn (): IndexGenerationModel => IndexGenerationModel::query()->create([
+                'name' => $name,
+                'alias' => $alias,
+                'connection' => (string) (config('almanac.index.write_connection') ?: config('almanac.index.connection') ?: 'default'),
+                'pipeline' => $pipeline->describe(),
+                'pipeline_hash' => $pipeline->hash(),
+                'status' => GenerationStatus::Building,
+                'created_by_type' => $actor instanceof Model ? $actor->getMorphClass() : null,
+                'created_by_id' => $actor?->getAuthIdentifier(),
+                'notes' => $note,
+            ]));
+        } catch (Throwable $exception) {
+            GenerationCreatingFailedActionEvent::dispatch($exception, $note, $point);
+
+            throw $exception;
+        }
 
         GenerationCreatedActionEvent::dispatch($generation);
 

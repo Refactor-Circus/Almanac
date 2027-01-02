@@ -6,11 +6,13 @@ namespace RefactorCircus\Almanac\Domains\Document\Actions;
 
 use RefactorCircus\Almanac\Domains\Document\Enums\DocumentStatus;
 use RefactorCircus\Almanac\Domains\Document\Events\DocumentWithdrawingActionEvent;
+use RefactorCircus\Almanac\Domains\Document\Events\DocumentWithdrawingFailedActionEvent;
 use RefactorCircus\Almanac\Domains\Document\Events\DocumentWithdrawnActionEvent;
 use RefactorCircus\Almanac\Domains\Document\Models\DocumentModel;
 use RefactorCircus\Almanac\Domains\Index\Services\ChunkWriter;
 use RefactorCircus\Almanac\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Withdraw a document: it stops being published, and its chunks leave every
@@ -22,15 +24,23 @@ final class WithdrawDocumentAction extends Action
 
     protected function handle(DocumentModel $document): DocumentModel
     {
-        DocumentWithdrawingActionEvent::dispatch($document);
+        $announced = [$document];
 
-        $document = Tables::db()->transaction(function () use ($document): DocumentModel {
-            $document->forceFill(['status' => DocumentStatus::Withdrawn])->save();
+        DocumentWithdrawingActionEvent::dispatch(...$announced);
 
-            return $document;
-        });
+        try {
+            $document = Tables::db()->transaction(function () use ($document): DocumentModel {
+                $document->forceFill(['status' => DocumentStatus::Withdrawn])->save();
 
-        $this->writer->removeDocument($document);
+                return $document;
+            });
+
+            $this->writer->removeDocument($document);
+        } catch (Throwable $exception) {
+            DocumentWithdrawingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         DocumentWithdrawnActionEvent::dispatch($document);
 

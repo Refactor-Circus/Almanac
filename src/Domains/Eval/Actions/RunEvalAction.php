@@ -11,6 +11,7 @@ use RefactorCircus\Almanac\Domains\Eval\Data\RunEvalData;
 use RefactorCircus\Almanac\Domains\Eval\Enums\EvalLevel;
 use RefactorCircus\Almanac\Domains\Eval\Events\EvalRanActionEvent;
 use RefactorCircus\Almanac\Domains\Eval\Events\EvalRunningActionEvent;
+use RefactorCircus\Almanac\Domains\Eval\Events\EvalRunningFailedActionEvent;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalQueryModel;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalRunModel;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalSetModel;
@@ -30,6 +31,7 @@ use RefactorCircus\Almanac\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
 use RefactorCircus\Keystone\Auth\Authorizer;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
+use Throwable;
 
 /**
  * Replay an eval set through the search actions and store the scored run
@@ -58,34 +60,40 @@ final class RunEvalAction extends Action
 
         EvalRunningActionEvent::dispatch($set, $target);
 
-        $results = [];
+        try {
+            $results = [];
 
-        foreach ($set->queries()->with('judgments')->get() as $query) {
-            if ($data->only !== [] && ! in_array($query->key, $data->only, true)) {
-                continue;
+            foreach ($set->queries()->with('judgments')->get() as $query) {
+                if ($data->only !== [] && ! in_array($query->key, $data->only, true)) {
+                    continue;
+                }
+
+                $started = hrtime(true);
+                $ranking = $set->level === EvalLevel::Chunk
+                    ? $this->chunks($set, $query, $data, $target, $access)
+                    : $this->documents($set, $query, $data, $target, $access);
+                $results[$query->key] = ['ranking' => $ranking, 'ms' => round((hrtime(true) - $started) / 1e6, 1)];
             }
 
-            $started = hrtime(true);
-            $ranking = $set->level === EvalLevel::Chunk
-                ? $this->chunks($set, $query, $data, $target, $access)
-                : $this->documents($set, $query, $data, $target, $access);
-            $results[$query->key] = ['ranking' => $ranking, 'ms' => round((hrtime(true) - $started) / 1e6, 1)];
+            $scored = $this->scorer->score($set, $results);
+            $generation = IndexGenerationModel::query()->where('name', $target)->first()
+                ?? ($target === ChunkWriter::alias() ? IndexGenerationModel::live($target) : null);
+
+            $run = Tables::db()->transaction(fn (): EvalRunModel => EvalRunModel::query()->create([
+                'eval_set_id' => $set->id,
+                'target' => $target,
+                'generation_id' => $generation?->id,
+                'settings' => ['mode' => $data->mode?->value, 'rerank' => $data->rerank, 'only' => $data->only, 'unscoped' => $data->unscoped, 'level' => $set->level->value],
+                'metrics' => $scored['metrics'],
+                'queries' => $scored['queries'],
+                'ran_by_type' => $actor instanceof Model ? $actor->getMorphClass() : null,
+                'ran_by_id' => $actor?->getAuthIdentifier(),
+            ]));
+        } catch (Throwable $exception) {
+            EvalRunningFailedActionEvent::dispatch($exception, $set, $target);
+
+            throw $exception;
         }
-
-        $scored = $this->scorer->score($set, $results);
-        $generation = IndexGenerationModel::query()->where('name', $target)->first()
-            ?? ($target === ChunkWriter::alias() ? IndexGenerationModel::live($target) : null);
-
-        $run = Tables::db()->transaction(fn (): EvalRunModel => EvalRunModel::query()->create([
-            'eval_set_id' => $set->id,
-            'target' => $target,
-            'generation_id' => $generation?->id,
-            'settings' => ['mode' => $data->mode?->value, 'rerank' => $data->rerank, 'only' => $data->only, 'unscoped' => $data->unscoped, 'level' => $set->level->value],
-            'metrics' => $scored['metrics'],
-            'queries' => $scored['queries'],
-            'ran_by_type' => $actor instanceof Model ? $actor->getMorphClass() : null,
-            'ran_by_id' => $actor?->getAuthIdentifier(),
-        ]));
 
         EvalRanActionEvent::dispatch($run);
 

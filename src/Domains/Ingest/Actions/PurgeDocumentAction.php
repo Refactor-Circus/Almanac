@@ -12,9 +12,11 @@ use RefactorCircus\Almanac\Domains\Index\Services\ChunkWriter;
 use RefactorCircus\Almanac\Domains\Ingest\Data\PurgeDocumentData;
 use RefactorCircus\Almanac\Domains\Ingest\Events\DocumentPurgedActionEvent;
 use RefactorCircus\Almanac\Domains\Ingest\Events\DocumentPurgingActionEvent;
+use RefactorCircus\Almanac\Domains\Ingest\Events\DocumentPurgingFailedActionEvent;
 use RefactorCircus\Almanac\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
 use RefactorCircus\Tarmac\Facades\Tarmac;
+use Throwable;
 
 /**
  * Erase a document at once (AC 34, `almanac.documents.purge`): its entries
@@ -34,20 +36,26 @@ final class PurgeDocumentAction extends Action
     {
         DocumentPurgingActionEvent::dispatch($document->uuid, $document->collection, $document->slug, $data->purgeTarmac);
 
-        $generations = IndexGenerationModel::query()->orderBy('id')->get()
-            ->filter(fn (IndexGenerationModel $generation): bool => $this->client->indexExists($generation->name))
-            ->values();
-        $removed = $this->writer->removeDocument($document, $generations);
-        $tarmac = $this->tarmacDocuments($document);
+        try {
+            $generations = IndexGenerationModel::query()->orderBy('id')->get()
+                ->filter(fn (IndexGenerationModel $generation): bool => $this->client->indexExists($generation->name))
+                ->values();
+            $removed = $this->writer->removeDocument($document, $generations);
+            $tarmac = $this->tarmacDocuments($document);
 
-        Tables::db()->transaction(function () use ($document): void {
-            $document->forceDelete();
-        });
+            Tables::db()->transaction(function () use ($document): void {
+                $document->forceDelete();
+            });
 
-        if ($data->purgeTarmac) {
-            foreach ($tarmac as $uuid) {
-                Tarmac::delete($uuid);
+            if ($data->purgeTarmac) {
+                foreach ($tarmac as $uuid) {
+                    Tarmac::delete($uuid);
+                }
             }
+        } catch (Throwable $exception) {
+            DocumentPurgingFailedActionEvent::dispatch($exception, $document->uuid, $document->collection, $document->slug, $data->purgeTarmac);
+
+            throw $exception;
         }
 
         DocumentPurgedActionEvent::dispatch($document->uuid, $document->collection, $document->slug, $removed);

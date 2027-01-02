@@ -5,6 +5,8 @@
 ### Added
 
 - Every feature can be turned on and off with a [Laravel Pennant](https://laravel.com/docs/pennant) flag, `almanac.{feature}`, starting at its config switch. Without Pennant the config switches decide, as before. See "Features" in the README.
+- Every action fires a failed event, `...FailedActionEvent`, when it throws. The exception still reaches the caller.
+- With Spotlight installed, the events in `almanac.spotlight.events` are tracked for signed-in users, behind the `almanac.spotlight` feature (`ALMANAC_SPOTLIGHT_ENABLED`, on by default).
 
 ### Changed
 

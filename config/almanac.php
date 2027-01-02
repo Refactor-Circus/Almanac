@@ -1,6 +1,10 @@
 <?php
 
 declare(strict_types=1);
+use RefactorCircus\Almanac\Domains\Document\Events\DocumentDeletedActionEvent;
+use RefactorCircus\Almanac\Domains\Document\Events\DocumentRegisteredActionEvent;
+use RefactorCircus\Almanac\Domains\Document\Events\DocumentUpdatedActionEvent;
+use RefactorCircus\Almanac\Domains\Document\Events\DocumentWithdrawnActionEvent;
 use RefactorCircus\Almanac\Domains\Document\Models\DocumentChunkModel;
 use RefactorCircus\Almanac\Domains\Document\Models\DocumentModel;
 use RefactorCircus\Almanac\Domains\Document\Models\DocumentOwnerModel;
@@ -11,6 +15,9 @@ use RefactorCircus\Almanac\Domains\Document\Policies\DocumentOwnerPolicy;
 use RefactorCircus\Almanac\Domains\Document\Policies\DocumentPolicy;
 use RefactorCircus\Almanac\Domains\Document\Policies\DocumentTermPolicy;
 use RefactorCircus\Almanac\Domains\Document\Policies\DocumentVersionPolicy;
+use RefactorCircus\Almanac\Domains\Eval\Events\EvalRanActionEvent;
+use RefactorCircus\Almanac\Domains\Eval\Events\EvalSetImportedActionEvent;
+use RefactorCircus\Almanac\Domains\Eval\Events\JudgmentsRecordedActionEvent;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalJudgmentModel;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalQueryModel;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalRunModel;
@@ -19,8 +26,17 @@ use RefactorCircus\Almanac\Domains\Eval\Policies\EvalJudgmentPolicy;
 use RefactorCircus\Almanac\Domains\Eval\Policies\EvalQueryPolicy;
 use RefactorCircus\Almanac\Domains\Eval\Policies\EvalRunPolicy;
 use RefactorCircus\Almanac\Domains\Eval\Policies\EvalSetPolicy;
+use RefactorCircus\Almanac\Domains\Index\Events\AliasPointedActionEvent;
+use RefactorCircus\Almanac\Domains\Index\Events\GenerationCreatedActionEvent;
+use RefactorCircus\Almanac\Domains\Index\Events\GenerationRetiredActionEvent;
 use RefactorCircus\Almanac\Domains\Index\Models\IndexGenerationModel;
 use RefactorCircus\Almanac\Domains\Index\Policies\IndexGenerationPolicy;
+use RefactorCircus\Almanac\Domains\Ingest\Events\DocumentPagesImportedActionEvent;
+use RefactorCircus\Almanac\Domains\Ingest\Events\DocumentPurgedActionEvent;
+use RefactorCircus\Almanac\Domains\Library\Events\MarkdownExportedActionEvent;
+use RefactorCircus\Almanac\Domains\Search\Events\DocumentReadActionEvent;
+use RefactorCircus\Almanac\Domains\Search\Events\DocumentsSearchedActionEvent;
+use RefactorCircus\Almanac\Domains\Search\Events\PassagesRetrievedActionEvent;
 use RefactorCircus\Almanac\Domains\Search\Preprocessors\ExtractQuotedPhrases;
 use RefactorCircus\Almanac\Domains\Search\Preprocessors\TrimAndNormalize;
 
@@ -642,6 +658,48 @@ return [
 
     'audit' => [
         'enabled' => filter_var(env('ALMANAC_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Spotlight
+    |--------------------------------------------------------------------------
+    |
+    | refactor-circus/spotlight, the suite's analytics, tracks these events
+    | for signed-in users when it is installed. Without it, nothing reads
+    | this section.
+    |
+    | enabled: On by default (ALMANAC_SPOTLIGHT_ENABLED). With Laravel Pennant
+    |          this is only the starting value of `almanac.spotlight`.
+    | events:  The events to track, by class, and the name of each in your
+    |          analytics. Each stores the keys of its models and its enums,
+    |          numbers and booleans, never text. Remove a line to stop
+    |          tracking it, or add any other event of Almanac's, such as a
+    |          failed one (`...FailedActionEvent`). `spotlight.events` in
+    |          Spotlight's own config wins over this list.
+    |
+    */
+
+    'spotlight' => [
+        'enabled' => filter_var(env('ALMANAC_SPOTLIGHT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'events' => [
+            DocumentRegisteredActionEvent::class => 'Document Registered',
+            DocumentUpdatedActionEvent::class => 'Document Updated',
+            DocumentWithdrawnActionEvent::class => 'Document Withdrawn',
+            DocumentDeletedActionEvent::class => 'Almanac Document Deleted',
+            DocumentPurgedActionEvent::class => 'Document Purged',
+            DocumentPagesImportedActionEvent::class => 'Document Pages Imported',
+            DocumentReadActionEvent::class => 'Document Read',
+            DocumentsSearchedActionEvent::class => 'Documents Searched',
+            PassagesRetrievedActionEvent::class => 'Passages Retrieved',
+            GenerationCreatedActionEvent::class => 'Index Generation Created',
+            GenerationRetiredActionEvent::class => 'Index Generation Retired',
+            AliasPointedActionEvent::class => 'Index Alias Pointed',
+            EvalSetImportedActionEvent::class => 'Eval Set Imported',
+            EvalRanActionEvent::class => 'Eval Ran',
+            JudgmentsRecordedActionEvent::class => 'Judgments Recorded',
+            MarkdownExportedActionEvent::class => 'Markdown Exported',
+        ],
     ],
 
     /*

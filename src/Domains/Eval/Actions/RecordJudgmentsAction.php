@@ -11,11 +11,13 @@ use RefactorCircus\Almanac\Domains\Eval\Data\RecordJudgmentsData;
 use RefactorCircus\Almanac\Domains\Eval\Enums\JudgmentSource;
 use RefactorCircus\Almanac\Domains\Eval\Events\JudgmentsRecordedActionEvent;
 use RefactorCircus\Almanac\Domains\Eval\Events\JudgmentsRecordingActionEvent;
+use RefactorCircus\Almanac\Domains\Eval\Events\JudgmentsRecordingFailedActionEvent;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalJudgmentModel;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalQueryModel;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalSetModel;
 use RefactorCircus\Almanac\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Record human grades on a set (AC 74). A human grade replaces any earlier
@@ -35,19 +37,25 @@ final class RecordJudgmentsAction extends Action
 
         JudgmentsRecordingActionEvent::dispatch($set, $data);
 
-        Tables::db()->transaction(function () use ($data, $queries, $actor): void {
-            foreach ($data->judgments as $judgment) {
-                EvalJudgmentModel::query()->updateOrCreate(
-                    ['eval_query_id' => $queries->get($judgment->query), 'target' => $judgment->target],
-                    [
-                        'grade' => $judgment->grade,
-                        'source' => JudgmentSource::Human,
-                        'judged_by_type' => $actor instanceof Model ? $actor->getMorphClass() : null,
-                        'judged_by_id' => $actor?->getAuthIdentifier(),
-                    ],
-                );
-            }
-        });
+        try {
+            Tables::db()->transaction(function () use ($data, $queries, $actor): void {
+                foreach ($data->judgments as $judgment) {
+                    EvalJudgmentModel::query()->updateOrCreate(
+                        ['eval_query_id' => $queries->get($judgment->query), 'target' => $judgment->target],
+                        [
+                            'grade' => $judgment->grade,
+                            'source' => JudgmentSource::Human,
+                            'judged_by_type' => $actor instanceof Model ? $actor->getMorphClass() : null,
+                            'judged_by_id' => $actor?->getAuthIdentifier(),
+                        ],
+                    );
+                }
+            });
+        } catch (Throwable $exception) {
+            JudgmentsRecordingFailedActionEvent::dispatch($exception, $set, $data);
+
+            throw $exception;
+        }
 
         JudgmentsRecordedActionEvent::dispatch($set, count($data->judgments));
 

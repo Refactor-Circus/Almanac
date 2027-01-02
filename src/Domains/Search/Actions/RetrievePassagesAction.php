@@ -15,6 +15,7 @@ use RefactorCircus\Almanac\Domains\Search\Enums\Expansion;
 use RefactorCircus\Almanac\Domains\Search\Enums\RetrieveFormat;
 use RefactorCircus\Almanac\Domains\Search\Events\PassagesRetrievedActionEvent;
 use RefactorCircus\Almanac\Domains\Search\Events\PassagesRetrievingActionEvent;
+use RefactorCircus\Almanac\Domains\Search\Events\PassagesRetrievingFailedActionEvent;
 use RefactorCircus\Almanac\Domains\Search\Services\SearchRequestResolver;
 use RefactorCircus\Almanac\Domains\Search\Support\AccessFilter;
 use RefactorCircus\Almanac\Domains\Search\Support\Budget;
@@ -27,6 +28,7 @@ use RefactorCircus\Almanac\Domains\Search\Support\ScopedQuery;
 use RefactorCircus\Almanac\Domains\Search\Support\SearchRequest;
 use RefactorCircus\Almanac\Domains\Search\Support\SearchSettings;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * The RAG entry point (AC 53, D-019): the top passages for a question, at
@@ -58,30 +60,38 @@ final class RetrievePassagesAction extends Action
         $searchId = strtolower((string) Str::ulid());
         $includeQuery = SearchSettings::eventsIncludeQuery();
 
-        PassagesRetrievingActionEvent::dispatch($searchId, $data->collection, $includeQuery ? $data->query : null, $actor);
+        $announced = [$searchId, $data->collection, $includeQuery ? $data->query : null, $actor];
 
-        $input = $this->resolver->preprocess($data);
-        $request = $this->resolver->resolve($input, $data);
+        PassagesRetrievingActionEvent::dispatch(...$announced);
 
-        if ($request->query === null) {
-            throw ValidationException::withMessages(['query' => 'Ask a question to retrieve passages for.']);
+        try {
+            $input = $this->resolver->preprocess($data);
+            $request = $this->resolver->resolve($input, $data);
+
+            if ($request->query === null) {
+                throw ValidationException::withMessages(['query' => 'Ask a question to retrieve passages for.']);
+            }
+
+            $topK = min($input->topK ?? SearchSettings::defaultK(), SearchSettings::maxK());
+            $perDocument = $input->maxPerDocument ?? SearchSettings::maxPerDocument();
+            $budget = new Budget(min($input->tokenBudget ?? SearchSettings::defaultTokenBudget(), SearchSettings::maxTokenBudget()));
+            $scope = new ScopedQuery($access ?? $this->scope->for($actor), $request->collection->key);
+            $index ??= ChunkWriter::alias();
+
+            [$hits, $request, $rerankFailed] = RerankFallback::run(
+                $request,
+                fn (SearchRequest $request): array => self::hits($this->client->search($index, $this->body($request, $scope))),
+            );
+
+            $candidates = self::candidates($hits, $topK, $perDocument);
+            $expansions = $this->expansions($index, $scope, $candidates, $input->expand);
+            [$passages, $truncated] = self::assemble($candidates, $expansions, $budget, $request->highlight);
+            $sources = RetrievePassagesResult::sourcesOf($passages);
+        } catch (Throwable $exception) {
+            PassagesRetrievingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
         }
-
-        $topK = min($input->topK ?? SearchSettings::defaultK(), SearchSettings::maxK());
-        $perDocument = $input->maxPerDocument ?? SearchSettings::maxPerDocument();
-        $budget = new Budget(min($input->tokenBudget ?? SearchSettings::defaultTokenBudget(), SearchSettings::maxTokenBudget()));
-        $scope = new ScopedQuery($access ?? $this->scope->for($actor), $request->collection->key);
-        $index ??= ChunkWriter::alias();
-
-        [$hits, $request, $rerankFailed] = RerankFallback::run(
-            $request,
-            fn (SearchRequest $request): array => self::hits($this->client->search($index, $this->body($request, $scope))),
-        );
-
-        $candidates = self::candidates($hits, $topK, $perDocument);
-        $expansions = $this->expansions($index, $scope, $candidates, $input->expand);
-        [$passages, $truncated] = self::assemble($candidates, $expansions, $budget, $request->highlight);
-        $sources = RetrievePassagesResult::sourcesOf($passages);
 
         PassagesRetrievedActionEvent::dispatch(
             $searchId,

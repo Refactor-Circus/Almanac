@@ -10,12 +10,14 @@ use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use RefactorCircus\Almanac\Domains\Eval\Events\EvalRunImportedActionEvent;
 use RefactorCircus\Almanac\Domains\Eval\Events\EvalRunImportingActionEvent;
+use RefactorCircus\Almanac\Domains\Eval\Events\EvalRunImportingFailedActionEvent;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalRunModel;
 use RefactorCircus\Almanac\Domains\Eval\Models\EvalSetModel;
 use RefactorCircus\Almanac\Domains\Eval\Services\RunScorer;
 use RefactorCircus\Almanac\Domains\Eval\Support\TrecFormat;
 use RefactorCircus\Almanac\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Store a TREC run produced by another system (AC 69), scored by the
@@ -35,21 +37,27 @@ final class ImportEvalRunAction extends Action
 
         EvalRunImportingActionEvent::dispatch($set, $label);
 
-        $results = array_map(fn (array $rows): array => [
-            'ranking' => array_column($rows, 'target'),
-            'scores' => array_column($rows, 'score'),
-        ], $run);
-        $scored = $this->scorer->score($set, $results);
+        try {
+            $results = array_map(fn (array $rows): array => [
+                'ranking' => array_column($rows, 'target'),
+                'scores' => array_column($rows, 'score'),
+            ], $run);
+            $scored = $this->scorer->score($set, $results);
 
-        $model = Tables::db()->transaction(fn (): EvalRunModel => EvalRunModel::query()->create([
-            'eval_set_id' => $set->id,
-            'target' => $label,
-            'settings' => ['imported' => true],
-            'metrics' => $scored['metrics'],
-            'queries' => $scored['queries'],
-            'ran_by_type' => $actor instanceof Model ? $actor->getMorphClass() : null,
-            'ran_by_id' => $actor?->getAuthIdentifier(),
-        ]));
+            $model = Tables::db()->transaction(fn (): EvalRunModel => EvalRunModel::query()->create([
+                'eval_set_id' => $set->id,
+                'target' => $label,
+                'settings' => ['imported' => true],
+                'metrics' => $scored['metrics'],
+                'queries' => $scored['queries'],
+                'ran_by_type' => $actor instanceof Model ? $actor->getMorphClass() : null,
+                'ran_by_id' => $actor?->getAuthIdentifier(),
+            ]));
+        } catch (Throwable $exception) {
+            EvalRunImportingFailedActionEvent::dispatch($exception, $set, $label);
+
+            throw $exception;
+        }
 
         EvalRunImportedActionEvent::dispatch($model);
 

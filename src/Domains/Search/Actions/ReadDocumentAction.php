@@ -13,6 +13,7 @@ use RefactorCircus\Almanac\Domains\Search\Contracts\AccessScope;
 use RefactorCircus\Almanac\Domains\Search\Data\ReadDocumentData;
 use RefactorCircus\Almanac\Domains\Search\Events\DocumentReadActionEvent;
 use RefactorCircus\Almanac\Domains\Search\Events\DocumentReadingActionEvent;
+use RefactorCircus\Almanac\Domains\Search\Events\DocumentReadingFailedActionEvent;
 use RefactorCircus\Almanac\Domains\Search\Exceptions\PassageNotFoundException;
 use RefactorCircus\Almanac\Domains\Search\Support\Citations;
 use RefactorCircus\Almanac\Domains\Search\Support\Passage;
@@ -20,6 +21,7 @@ use RefactorCircus\Almanac\Domains\Search\Support\ReadDocumentResult;
 use RefactorCircus\Almanac\Domains\Search\Support\ScopedQuery;
 use RefactorCircus\Almanac\Domains\Search\Support\SearchSettings;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Widen context after a retrieval (AC 54): a chunk with up to 3 neighbours
@@ -51,27 +53,33 @@ final class ReadDocumentAction extends Action
 
         DocumentReadingActionEvent::dispatch($data, $actor);
 
-        $collection = $data->collection !== null || $data->chunk === null ? $this->library->collection($data->collection)->key : null;
-        $scope = new ScopedQuery($this->scope->for($actor), $collection);
-        $index ??= ChunkWriter::alias();
+        try {
+            $collection = $data->collection !== null || $data->chunk === null ? $this->library->collection($data->collection)->key : null;
+            $scope = new ScopedQuery($this->scope->for($actor), $collection);
+            $index ??= ChunkWriter::alias();
 
-        $chunks = match (true) {
-            $data->chunk !== null => $this->chunk($index, $scope, $data->chunk, $data->before, $data->after),
-            $data->page !== null => $this->sources($index, $scope->pages(
-                (string) $data->document,
-                max(1, $data->page - min($data->before, self::PAGES_AROUND)),
-                $data->page + min($data->after, self::PAGES_AROUND),
-            )),
-            $data->section !== null => $this->section($index, $scope, (string) $data->document, $data->section),
-            default => throw ValidationException::withMessages(['page' => 'Name a chunk, a page or a section to read.']),
-        };
+            $chunks = match (true) {
+                $data->chunk !== null => $this->chunk($index, $scope, $data->chunk, $data->before, $data->after),
+                $data->page !== null => $this->sources($index, $scope->pages(
+                    (string) $data->document,
+                    max(1, $data->page - min($data->before, self::PAGES_AROUND)),
+                    $data->page + min($data->after, self::PAGES_AROUND),
+                )),
+                $data->section !== null => $this->section($index, $scope, (string) $data->document, $data->section),
+                default => throw ValidationException::withMessages(['page' => 'Name a chunk, a page or a section to read.']),
+            };
 
-        if ($chunks === []) {
-            throw PassageNotFoundException::document((string) $data->document);
+            if ($chunks === []) {
+                throw PassageNotFoundException::document((string) $data->document);
+            }
+
+            $passages = array_map(fn (array $chunk): Passage => Citations::passage($chunk), $chunks);
+            $first = $passages[0];
+        } catch (Throwable $exception) {
+            DocumentReadingFailedActionEvent::dispatch($exception, $data, $actor);
+
+            throw $exception;
         }
-
-        $passages = array_map(fn (array $chunk): Passage => Citations::passage($chunk), $chunks);
-        $first = $passages[0];
 
         DocumentReadActionEvent::dispatch(
             $data->searchId,

@@ -10,9 +10,11 @@ use RefactorCircus\Almanac\Domains\Index\Contracts\SearchClient;
 use RefactorCircus\Almanac\Domains\Index\Enums\GenerationStatus;
 use RefactorCircus\Almanac\Domains\Index\Events\GenerationRetiredActionEvent;
 use RefactorCircus\Almanac\Domains\Index\Events\GenerationRetiringActionEvent;
+use RefactorCircus\Almanac\Domains\Index\Events\GenerationRetiringFailedActionEvent;
 use RefactorCircus\Almanac\Domains\Index\Models\IndexGenerationModel;
 use RefactorCircus\Almanac\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Retire a building or retired generation (AC 43): it stops receiving
@@ -31,12 +33,18 @@ final class RetireGenerationAction extends Action
 
         GenerationRetiringActionEvent::dispatch($generation, $delete);
 
-        Tables::db()->transaction(function () use ($generation): void {
-            $generation->forceFill(['status' => GenerationStatus::Retired, 'retired_at' => $generation->retired_at ?? Carbon::now()])->save();
-        });
+        try {
+            Tables::db()->transaction(function () use ($generation): void {
+                $generation->forceFill(['status' => GenerationStatus::Retired, 'retired_at' => $generation->retired_at ?? Carbon::now()])->save();
+            });
 
-        if ($delete && $this->client->indexExists($generation->name)) {
-            $this->client->deleteIndex($generation->name);
+            if ($delete && $this->client->indexExists($generation->name)) {
+                $this->client->deleteIndex($generation->name);
+            }
+        } catch (Throwable $exception) {
+            GenerationRetiringFailedActionEvent::dispatch($exception, $generation, $delete);
+
+            throw $exception;
         }
 
         GenerationRetiredActionEvent::dispatch($generation, $delete);

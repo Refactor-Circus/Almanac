@@ -9,6 +9,7 @@ use RefactorCircus\Almanac\Domains\Document\Data\RegisterDocumentData;
 use RefactorCircus\Almanac\Domains\Document\Enums\VersionStatus;
 use RefactorCircus\Almanac\Domains\Document\Events\DocumentRegisteredActionEvent;
 use RefactorCircus\Almanac\Domains\Document\Events\DocumentRegisteringActionEvent;
+use RefactorCircus\Almanac\Domains\Document\Events\DocumentRegisteringFailedActionEvent;
 use RefactorCircus\Almanac\Domains\Document\Models\DocumentModel;
 use RefactorCircus\Almanac\Domains\Document\Models\DocumentVersionModel;
 use RefactorCircus\Almanac\Domains\Document\Services\DocumentMetadata;
@@ -16,6 +17,7 @@ use RefactorCircus\Almanac\Domains\Document\Services\VersionKeys;
 use RefactorCircus\Almanac\Domains\Library\Services\Library;
 use RefactorCircus\Almanac\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Create or update a document. A changed content version key creates a
@@ -34,7 +36,13 @@ final class RegisterDocumentAction extends Action
     {
         DocumentRegisteringActionEvent::dispatch($data);
 
-        $document = Tables::db()->transaction(fn (): DocumentModel => $this->perform($data));
+        try {
+            $document = Tables::db()->transaction(fn (): DocumentModel => $this->perform($data));
+        } catch (Throwable $exception) {
+            DocumentRegisteringFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         DocumentRegisteredActionEvent::dispatch($document);
 

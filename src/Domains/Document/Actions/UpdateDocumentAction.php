@@ -9,12 +9,14 @@ use RefactorCircus\Almanac\Domains\Document\Data\UpdateDocumentData;
 use RefactorCircus\Almanac\Domains\Document\Enums\DocumentVisibility;
 use RefactorCircus\Almanac\Domains\Document\Events\DocumentUpdatedActionEvent;
 use RefactorCircus\Almanac\Domains\Document\Events\DocumentUpdatingActionEvent;
+use RefactorCircus\Almanac\Domains\Document\Events\DocumentUpdatingFailedActionEvent;
 use RefactorCircus\Almanac\Domains\Document\Models\DocumentModel;
 use RefactorCircus\Almanac\Domains\Document\Services\DocumentMetadata;
 use RefactorCircus\Almanac\Domains\Library\Services\Library;
 use RefactorCircus\Almanac\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
 use RefactorCircus\Keystone\Data\Missing;
+use Throwable;
 
 /**
  * Change a document's metadata: only what was sent. The next ingest carries
@@ -29,9 +31,17 @@ final class UpdateDocumentAction extends Action
 
     protected function handle(DocumentModel $document, UpdateDocumentData $data): DocumentModel
     {
-        DocumentUpdatingActionEvent::dispatch($document, $data);
+        $announced = [$document, $data];
 
-        $document = Tables::db()->transaction(fn (): DocumentModel => $this->perform($document, $data));
+        DocumentUpdatingActionEvent::dispatch(...$announced);
+
+        try {
+            $document = Tables::db()->transaction(fn (): DocumentModel => $this->perform($document, $data));
+        } catch (Throwable $exception) {
+            DocumentUpdatingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         DocumentUpdatedActionEvent::dispatch($document);
 
